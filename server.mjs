@@ -10,7 +10,11 @@
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './lib/server-factory.mjs';
+import { listGitHubMcpProjects } from './lib/github-mcp-project-list.mjs';
 
-const server = createMcpServer({ transport: 'stdio' });
+const listProjects = process.env.GH_PROJECTS_LIST_BACKEND === 'github-mcp'
+  ? (owner) => listGitHubMcpProjects(owner, { token: process.env.GH_PROJECTS_TOKEN })
+  : undefined;
+const server = createMcpServer({ transport: 'stdio', listProjects });
 const transport = new StdioServerTransport();
 await server.connect(transport);
