@@ -38,10 +38,12 @@ The exact plugin installation UI/command can vary by Codex surface/workspace; th
 The plugin whitelists these environment variables into its stdio MCP process:
 
 - `GH_PROJECTS_BACKEND`
+- `GH_PROJECTS_LIST_BACKEND`
 - `GH_PROJECTS_TOKEN`
 - `GITHUB_TOKEN`
 - `GH_PROJECTS_API_URL`
 - `GH_PROJECTS_GRAPHQL_URL`
+- `NODE_USE_ENV_PROXY`
 
 ### Direct API mode — preferred for portable Codex use
 
@@ -55,6 +57,18 @@ export GH_PROJECTS_TOKEN=...
 `GITHUB_TOKEN` is accepted as a fallback. `GH_PROJECTS_TOKEN` takes precedence.
 
 Direct API mode does not require a local `gh` binary for migrated operations.
+
+### Read-only project listing in Codex Cloud
+
+Set `GH_PROJECTS_LIST_BACKEND=github-mcp` for the stdio server to route
+`gh_project_list` through [GitHub's read-only Projects MCP endpoint](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md#remote-mcp-toolsets).
+Keep `GH_PROJECTS_TOKEN` as a network secret with Projects read access and
+allow `api.github.com` for owner lookup and `api.githubcopilot.com` for listing
+in both its allowed domains and the Cloud HTTPS policy. On Node 24 in Cloud,
+set `NODE_USE_ENV_PROXY=1` to use the managed HTTPS proxy. The tool returns
+its usual `projects` and `totalCount`
+fields. GitHub's hosted list omits project README text, so `readme` is `null`
+on this route.
 
 ### Local gh CLI mode
 
