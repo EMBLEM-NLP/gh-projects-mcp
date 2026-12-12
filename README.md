@@ -28,6 +28,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_auth_status` | Check `gh` CLI auth + `project` scope |
 | `gh_preflight` | Structured runtime capability report (transport/backend/REST/GraphQL/Projects/issue-PR/browser-ui readiness) — see [docs/CAPABILITIES.md](docs/CAPABILITIES.md) |
 | `gh_project_list` | List a user/org's projects |
+| `gh_project_snapshot` | Read board metadata, bounded fields and views, and an item page with page-local status counts in one GraphQL operation. |
 | `gh_project_view` | Full project details: title, fields, views (with layout) |
 | `gh_project_create` | Create a new project board |
 | `gh_project_edit` | Edit title/description/README/visibility, or close/reopen |
@@ -139,3 +140,15 @@ Both remaining browser-only tools fail closed with a `capability_unavailable` er
 ## License
 
 MIT
+
+### Project snapshot
+
+Use `gh_project_snapshot` for a quick read-only board summary. Pass the owner
+and project number; optionally pass a GitHub Projects item filter and an item
+page size of 1–50 (default 20). Keep the same owner, board, filter, and status
+field when using the returned cursor. Field and view metadata are limited to
+25 and 15 entries respectively and indicate truncation; use the existing
+dedicated tools when more detail is needed. Status counts cover only returned
+items, not the full board unless `completeForQuery` is true. Items with no
+readable single-select value are counted separately. The snapshot does not
+return issue bodies or make GitHub mutations.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 45,
+  "toolCount": 46,
   "tools": [
     {
       "capabilities": [
@@ -1298,6 +1298,62 @@
         "type": "object"
       },
       "name": "gh_project_mark_template"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Read project metadata, bounded fields and views, and a page of items in one GitHub GraphQL operation. Status counts cover returned items only.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque nextCursor; reuse the original project and filters",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
+            "type": "integer"
+          },
+          "owner": {
+            "maxLength": 39,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
+            "type": "string"
+          },
+          "query": {
+            "description": "GitHub Projects item filter, e.g. status:Done",
+            "maxLength": 250,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statusField": {
+            "default": "Status",
+            "description": "Exact single-select field name",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_snapshot"
     },
     {
       "capabilities": [
