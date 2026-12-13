@@ -152,3 +152,7 @@ dedicated tools when more detail is needed. Status counts cover only returned
 items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
+
+## Optional local window hook
+
+See [the client-side setup](docs/WINDOW-HOOK.md) to open a verified GitHub destination after successful writes. The examples are not enabled by default.
