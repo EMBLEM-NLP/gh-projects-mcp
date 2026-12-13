@@ -1,0 +1,12 @@
+{
+  "servers": ["gh-projects"],
+  "projects": [
+    {
+      "owner": "example-org",
+      "number": 7,
+      "id": "PVT_REPLACE_WITH_REAL_PROJECT_ID",
+      "url": "https://github.com/orgs/example-org/projects/7"
+    }
+  ],
+  "repositories": ["example-org/example-repo"]
+}
