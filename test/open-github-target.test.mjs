@@ -17,12 +17,9 @@ function event(tool, args, result, override = {}) {
 }
 const resolve = (tool, args, result) => resolveNavigation(event(tool, args, result), cfg);
 
-test('adds navigate to the board only after exact item URL and Project identity match', () => {
-  const args = {owner, number: 7, url: pr};
-  assert.equal(resolve('gh_project_item_add', args, {id: 'PVTI_x', url: pr}), board);
-  assert.equal(resolve('gh_project_item_add', args, {id: 'PVTI_x', url: pr + '0'}), null);
-  assert.equal(resolve('gh_project_item_add', {...args, number: 8}, {id: 'PVTI_x', url: pr}), null);
-  assert.equal(resolve('gh_project_item_add', args, {url: pr}), null);
+test('ignore item-add and field-edit results without a receipt proving a new change', () => {
+  assert.equal(resolve('gh_project_item_add', {owner, number:7,url:pr}, {id:'PVTI_x', url:pr}), null);
+  assert.equal(resolve('gh_project_item_edit', {projectId:'PVT_a', itemId:'PVTI_a'}, 'Field updated.'), null);
 });
 
 test('view writes open one exact view, with a board fallback for batches', () => {
@@ -30,6 +27,7 @@ test('view writes open one exact view, with a board fallback for batches', () =>
   assert.equal(resolve('gh_project_view_edit', {...base, viewName: 'Old', name: 'Work'}, {
     verified: true, view: {number: 2, name: 'Work'},
   }), board + '/views/2');
+  assert.equal(resolve('gh_project_view_edit', {...base, viewName:'Work'}, {verified:true,view:{number:2,name:'Work'}}), null);
   const v = {number: 2, name: 'Work'};
   const w = {number: 3, name: 'Next'};
   assert.equal(resolve('gh_project_view_create', {...base, views: [{name: 'Work'}]}, {
@@ -39,29 +37,25 @@ test('view writes open one exact view, with a board fallback for batches', () =>
     verified: true, created: 2, changedViews: [v,w],
   }), board);
   assert.equal(resolve('gh_project_view_create', {...base, views: [v]}, {
-    verified: true, created: 0, changedViews: [],
+    verified: true, created: 0, reapplied: 1, changedViews: [v],
   }), null);
 });
 
-test('field edits use a configured project ID, never invent an item deep link', () => {
-  assert.equal(resolve('gh_project_item_edit', {projectId:'PVT_a', itemId:'PVTI_a'}, 'Field updated.'), board);
-  assert.equal(resolve('gh_project_item_edit', {projectId:'PVT_b', itemId:'PVTI_a'}, 'Field updated.'), null);
-});
-
-test('issue and PR writes use returned paths, with exact repo and issue edit number', () => {
+test('fresh issues and PRs use returned paths that match the exact repo', () => {
   const args = {owner, repo:'example-repo', number: 7};
   const issue = 'https://github.com/' + repo + '/issues/7';
-  assert.equal(resolve('gh_issue_edit', args, {issue:{url:issue}}), issue);
-  assert.equal(resolve('gh_issue_edit', {...args, number:8}, {issue:{url:issue}}), null);
+  assert.equal(resolve('gh_issue_create', args, {url:issue}), issue);
+  assert.equal(resolve('gh_issue_edit', args, {issue:{url:issue}}), null);
   assert.equal(resolve('gh_pr_create', args, {url:pr}), pr);
   assert.equal(resolve('gh_pr_create', {...args, repo:'wrong'}, {url:pr}), null);
 });
 
 test('native link routes to the parent only with explicit apply and independent verification', () => {
-  const result = {repository:repo, status:'linked', parentNumber:6, childNumber:1, receipt:{relationshipVerified:true}};
+  const result = {repository:repo, status:'linked', parentNumber:6, childNumber:1, receipt:{relationshipVerified:true,mutationAcknowledged:true}};
   assert.equal(resolve('gh_subissue_link', {apply:true}, result), 'https://github.com/' + repo + '/issues/6');
   assert.equal(resolve('gh_subissue_link', {}, result), null);
   assert.equal(resolve('gh_subissue_link', {apply:true}, {...result, receipt:undefined}), null);
+  assert.equal(resolve('gh_subissue_link', {apply:true}, {...result, receipt:{relationshipVerified:true,mutationAcknowledged:false}}), null);
   assert.equal(resolve('gh_subissue_link', {apply:true}, {...result, status:'already_linked'}), null);
 });
 

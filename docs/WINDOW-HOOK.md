@@ -10,14 +10,15 @@ register automatically or run on non-macOS clients.
 
 | Verified tool result | Target |
 | --- | --- |
-| Existing issue or PR added to a Project | Configured destination Project |
-| Successful field edit with an exact mapped Project node ID | Configured Project; no guessed card link |
-| One verified view created or edited | Exact Project view |
-| Multiple verified views changed | One Project link, not several tabs |
-| Issue created/edited or PR created, with a returned matching canonical URL | Exact issue or PR |
-| Native sub-issue link explicitly applied with a verified receipt | Parent issue |
+| One verified view created or renamed | Exact Project view |
+| Multiple verified views created | One Project link, not several tabs |
+| Issue or PR created, with a returned matching canonical URL | Exact issue or PR |
+| Native sub-issue link explicitly applied with verified readback and an acknowledged mutation | Parent issue |
 
-Older sub-issue tool versions without a readback receipt do not open a window.
+Item adds can return an existing item ID and field edits can return a generic
+success message. Both are deliberately excluded, as are issue metadata edits
+and view reapplications without proof of a new change. Older sub-issue tool
+versions without a readback receipt do not open a window.
 Read calls, previews, errors, unrecognized schemas, plan mode and CI do not
 trigger navigation. Approvals remain entirely on the original tool call. A local
 marker suppresses repeated opens of the same URL within a Codex turn. macOS's
@@ -26,7 +27,7 @@ default browser decides whether to reuse an existing tab across turns.
 ## Enable on an interactive Mac only
 
 1. Copy `hooks/github-targets.example.json` to a local config file and fill in
-   verified Project URLs, exact repo names, and Project node IDs. No credentials
+   verified Project URLs and exact repo names. No credentials
    belong in this file. For a different MCP server alias, adjust both the
    `servers` list in your config and the hook matcher.
 2. Merge the desired entry from `hooks/codex-post-tool-use.example.json` into
