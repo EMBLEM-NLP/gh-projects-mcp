@@ -9,6 +9,7 @@
       "env_vars": [
         "GH_PROJECTS_BACKEND",
         "GH_PROJECTS_LIST_BACKEND",
+        "GH_PROJECTS_SUBISSUE_WRITE_REPOS",
         "GH_PROJECTS_TOKEN",
         "GITHUB_TOKEN",
         "GH_PROJECTS_API_URL",

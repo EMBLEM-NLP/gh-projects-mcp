@@ -256,23 +256,25 @@ test('HTTP transport tools/list matches contracts/tools.json exactly (extends #6
   });
 });
 
-test('native sub-issue preview and approved attach use the request-scoped HTTP backend', async () => {
+test('native sub-issue preview, guarded attach and readback use the request-scoped HTTP backend', async () => {
   const ops = [];
+  let written = false;
   const fake = {
     gql(query) {
       if (query.includes('mutation')) {
         ops.push('mutation');
+        written = true;
         assert.match(query, /replaceParent:false/);
         return { data: { addSubIssue: { issue: { id: 'P' }, subIssue: { id: 'C', parent: { id: 'P' } } } } };
       }
       ops.push('query');
       return { data: {
         p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
-        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: null },
+        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: written ? { id: 'P' } : null },
       } };
     },
   };
-  await withServer({ makeBackend: () => fake }, async (url) => {
+  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
     const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, 'fixture-token');
     try {
       await client.connect(transport);
@@ -281,8 +283,10 @@ test('native sub-issue preview and approved attach use the request-scoped HTTP b
       assert.equal(JSON.parse(peek.content[0].text).status, 'would_link');
       assert.deepEqual(ops, ['query']);
       const write = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: true } });
-      assert.equal(JSON.parse(write.content[0].text).status, 'linked');
-      assert.deepEqual(ops, ['query', 'query', 'mutation']);
+      const result = JSON.parse(write.content[0].text);
+      assert.equal(result.status, 'linked');
+      assert.deepEqual(result.receipt, { relationshipVerified: true, mutationAcknowledged: true });
+      assert.deepEqual(ops, ['query', 'query', 'mutation', 'query']);
     } finally {
       await client.close();
     }
