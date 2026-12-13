@@ -1806,18 +1806,26 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Link an issue as a sub-issue of a parent (epic) issue. Both IDs must be GraphQL node IDs (not issue numbers) — get them from the `id` field returned by gh_issue_list.",
+      "description": "Preview native sub-issue linking for two issue node IDs in the same repository. Only set apply=true with user approval for this exact pair. Never moves a child from another parent. Get node IDs from gh_issue_list.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "apply": {
+            "description": "Default false: read-only preview. True: attach only if the child has no parent.",
+            "type": "boolean"
+          },
           "childNodeId": {
-            "description": "Child issue GraphQL node ID to attach as a sub-issue",
+            "description": "Child issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           },
           "parentNodeId": {
-            "description": "Parent (epic) issue GraphQL node ID",
+            "description": "Parent issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },

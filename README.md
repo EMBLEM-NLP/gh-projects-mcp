@@ -152,3 +152,9 @@ dedicated tools when more detail is needed. Status counts cover only returned
 items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
+
+### Link existing issues as native sub-issues
+
+Native issue relationships are independent of Projects boards and Markdown checklists. Use `gh_issue_list` to get both issue node IDs, then call `gh_subissue_link` with `parentNodeId` and `childNodeId`. The default call is a read-only preview. After approval for the displayed pair, repeat with `apply: true`. The tool accepts only two issues in the same repository. It reports already-linked and conflicting parents without writing, and never sends a replace-parent mutation. A confirmed write reports the new relationship; if GitHub does not confirm it, preview again before retrying.
+
+The shared tool is exposed by stdio and HTTP. A scoped relay may still deny it: deploy against the matching tool contract, configure repository scope, and preserve approval around apply. Verify each client independently with the same pair in a dedicated test repository before enabling production use. For a cloud-only check, use that environment's own GitHub credential and backend rather than a desktop tunnel.
