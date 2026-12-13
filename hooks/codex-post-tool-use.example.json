@@ -3,7 +3,7 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "^mcp__gh-projects__gh_(project_item_add|project_item_edit|project_view_create|project_view_edit|issue_create|issue_edit|pr_create|subissue_link)$",
+        "matcher": "^mcp__gh-projects__gh_(project_view_create|project_view_edit|issue_create|pr_create|subissue_link)$",
         "hooks": [
           {
             "type": "command",

@@ -78,41 +78,29 @@ export function resolveNavigation(event, config) {
   const result = unwrap(event.tool_response);
   if (!object(args) || result === null) return null;
   switch (m[2]) {
-    case 'gh_project_item_add': {
-      const requested = contentUrl(args.url);
-      const actual = contentUrl(result.url ?? result.content?.url);
-      if (!requested || !actual || requested.url.toLowerCase() !== actual.url.toLowerCase() ||
-          !repoAllowed(config, actual.repo) || !/^PVTI_[A-Za-z0-9_-]+$/.test(result.id || '')) return null;
-      return configuredProject(config, args);
-    }
-    case 'gh_project_item_edit':
-      return result === 'Field updated.' && /^PVTI_[A-Za-z0-9_-]+$/.test(args.itemId || '') ?
-        configuredProject(config, args) : null;
     case 'gh_project_view_edit': {
       const p = configuredProject(config, args);
       const targetName = args.name ?? args.viewName;
-      return p && result.verified === true && typeof targetName === 'string' &&
+      return p && result.verified === true && typeof targetName === 'string' && targetName !== args.viewName &&
         result.view?.name === targetName && pos(result.view.number) ? `${p}/views/${result.view.number}` : null;
     }
     case 'gh_project_view_create': {
       const p = configuredProject(config, args);
-      if (!p || result.verified !== true || !(result.created > 0 || result.reapplied > 0) ||
+      if (!p || result.verified !== true || !(result.created > 0) || result.reapplied > 0 ||
           !Array.isArray(result.changedViews) || !result.changedViews.length || !Array.isArray(args.views) ||
           !result.changedViews.every((v) => pos(v?.number) && args.views.some((a) => a?.name === v.name))) return null;
       return result.changedViews.length === 1 ? `${p}/views/${result.changedViews[0].number}` : p;
     }
     case 'gh_issue_create':
-    case 'gh_issue_edit':
     case 'gh_pr_create': {
       const target = contentUrl(result.url ?? result.issue?.url);
       const wanted = typeof args.repo === 'string' && args.repo.includes('/') ? args.repo : `${args.owner}/${args.repo}`;
       return target && repoAllowed(config, target.repo) && repoSlug(wanted) &&
         target.repo.toLowerCase() === wanted.toLowerCase() &&
-        target.kind === (m[2] === 'gh_pr_create' ? 'pull' : 'issues') &&
-        (m[2] !== 'gh_issue_edit' || (pos(args.number) && args.number === target.number)) ? target.url : null;
+        target.kind === (m[2] === 'gh_pr_create' ? 'pull' : 'issues') ? target.url : null;
     }
     case 'gh_subissue_link':
-      return args.apply === true && result.status === 'linked' && result.receipt?.relationshipVerified === true &&
+      return args.apply === true && result.status === 'linked' && result.receipt?.relationshipVerified === true && result.receipt.mutationAcknowledged === true &&
         repoAllowed(config, result.repository) && pos(result.parentNumber) && pos(result.childNumber) &&
         result.parentNumber !== result.childNumber ?
         `https://github.com/${result.repository}/issues/${result.parentNumber}` : null;
