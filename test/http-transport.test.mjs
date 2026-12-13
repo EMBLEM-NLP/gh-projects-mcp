@@ -255,3 +255,36 @@ test('HTTP transport tools/list matches contracts/tools.json exactly (extends #6
     }
   });
 });
+
+test('native sub-issue preview and approved attach use the request-scoped HTTP backend', async () => {
+  const ops = [];
+  const fake = {
+    gql(query) {
+      if (query.includes('mutation')) {
+        ops.push('mutation');
+        assert.match(query, /replaceParent:false/);
+        return { data: { addSubIssue: { issue: { id: 'P' }, subIssue: { id: 'C', parent: { id: 'P' } } } } };
+      }
+      ops.push('query');
+      return { data: {
+        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
+        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: null },
+      } };
+    },
+  };
+  await withServer({ makeBackend: () => fake }, async (url) => {
+    const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, 'fixture-token');
+    try {
+      await client.connect(transport);
+      const pair = { parentNodeId: 'P', childNodeId: 'C' };
+      const peek = await client.callTool({ name: 'gh_subissue_link', arguments: pair });
+      assert.equal(JSON.parse(peek.content[0].text).status, 'would_link');
+      assert.deepEqual(ops, ['query']);
+      const write = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: true } });
+      assert.equal(JSON.parse(write.content[0].text).status, 'linked');
+      assert.deepEqual(ops, ['query', 'query', 'mutation']);
+    } finally {
+      await client.close();
+    }
+  });
+});
