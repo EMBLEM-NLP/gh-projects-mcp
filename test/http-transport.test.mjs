@@ -1,3 +1,4 @@
+import { approvalMetadata } from '../lib/approval-contract.mjs';
 /**
  * #60 — remote HTTP MCP transport: end-to-end tests against a real
  * `node:http` server bound to 127.0.0.1 on an ephemeral port (never a
@@ -43,6 +44,8 @@ function expectedProtocolTools() {
     .map((tool) => ({
       name: tool.name,
       description: tool.description,
+      approval: normalize({ destructive: tool.destructive, confirmationRequired: tool.confirmationRequired,
+        conditionalApproval: tool.conditionalApproval }),
       inputSchema: normalize(tool.inputSchema),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))
@@ -54,6 +57,7 @@ function actualProtocolTools(tools) {
     .map((tool) => ({
       name: tool.name,
       description: tool.description ?? '',
+      approval: normalize({ conditionalApproval: undefined, ...approvalMetadata(tool) }),
       inputSchema: normalize(tool.inputSchema ?? {}),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))
@@ -282,11 +286,15 @@ test('native sub-issue preview, guarded attach and readback use the request-scop
       const peek = await client.callTool({ name: 'gh_subissue_link', arguments: pair });
       assert.equal(JSON.parse(peek.content[0].text).status, 'would_link');
       assert.deepEqual(ops, ['query']);
+      const preview = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: false } });
+      assert.equal(JSON.parse(preview.content[0].text).status, 'would_link');
+      assert.deepEqual(ops, ['query', 'query']);
+      ops.length = 0;
       const write = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: true } });
       const result = JSON.parse(write.content[0].text);
       assert.equal(result.status, 'linked');
       assert.deepEqual(result.receipt, { relationshipVerified: true, mutationAcknowledged: true });
-      assert.deepEqual(ops, ['query', 'query', 'mutation', 'query']);
+      assert.deepEqual(ops, ['query', 'mutation', 'query']);
     } finally {
       await client.close();
     }

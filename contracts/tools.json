@@ -1805,7 +1805,17 @@
       "capabilities": [
         "github"
       ],
-      "confirmationRequired": false,
+      "conditionalApproval": {
+        "bind": [
+          "parentNodeId",
+          "childNodeId"
+        ],
+        "default": false,
+        "equals": true,
+        "otherwise": "readOnly",
+        "parameter": "apply"
+      },
+      "confirmationRequired": true,
       "description": "Preview native sub-issue linking for two issue node IDs in the same repository. Only set apply=true with user approval for this exact pair. Never moves a child from another parent. Get node IDs from gh_issue_list.",
       "destructive": false,
       "inputSchema": {

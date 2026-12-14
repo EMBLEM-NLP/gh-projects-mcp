@@ -158,3 +158,26 @@ return issue bodies or make GitHub mutations.
 Native issue relationships are independent of Projects boards and Markdown checklists. Use `gh_issue_list` to get both issue node IDs, then call `gh_subissue_link` with `parentNodeId` and `childNodeId`. The default call is a read-only preview. After approval for the displayed pair, repeat with `apply: true`. The tool accepts only two issues in the same repository. It reports already-linked and conflicting parents without writing, and never sends a replace-parent mutation. A confirmed write reports the new relationship; if GitHub does not confirm it, preview again before retrying.
 
 The shared tool is exposed by stdio and HTTP. A scoped relay may still deny it: deploy against the matching tool contract, configure repository scope, and preserve approval around apply. Verify each client independently with the same pair in a dedicated test repository before enabling production use. For a cloud-only check, use that environment's own GitHub credential and backend rather than a desktop tunnel.
+
+### Conditional approval contract
+
+The [tool manifest](contracts/tools.json) keeps schema version 1 and adds
+`conditionalApproval` on `gh_subissue_link`. Its conservative
+`confirmationRequired: true` tells legacy consumers to gate the entire tool.
+Clients that cannot interpret the condition should require approval for every
+call or deny the tool. Do not inject `confirm` into this tool's arguments.
+
+Validate inputs against the matching deployed schema first. Read the boolean
+named by `parameter`, using `default` only when absent. Reject malformed values.
+When it matches `equals`, obtain explicit approval for this operation and the
+ordered IDs in `bind`. Changing either ID requires new approval. Otherwise
+`otherwise: "readOnly"` describes the preview. Thus missing or false `apply`
+previews, and true requests a write. An existing parent is never replaced.
+Other destructive tools still require literal `confirm: true`.
+
+The condition is generated from the reviewed tool policy and validated against
+the schema on both backends and client packages. It lives in the manifest,
+outside the standard MCP tool listing. Hosts must still enforce authorization,
+repository scope and approval independently. A false confirmation flag alone
+does not establish read-only behavior. Never apply preview semantics to an older
+server without the matching optional boolean input and verified implementation.

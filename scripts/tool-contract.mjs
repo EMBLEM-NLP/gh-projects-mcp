@@ -1,3 +1,4 @@
+import { approvalMetadata } from '../lib/approval-contract.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,14 +39,11 @@ function capabilityTags(name) {
 }
 
 function contractTool(tool) {
-  const required = tool.inputSchema?.required ?? [];
-  const confirmRequired = required.includes('confirm');
   const entry = {
     name: tool.name,
     description: tool.description ?? '',
     inputSchema: normalize(tool.inputSchema ?? {}),
-    destructive: confirmRequired,
-    confirmationRequired: confirmRequired,
+    ...approvalMetadata(tool),
     capabilities: capabilityTags(tool.name),
   };
   if (tool.outputSchema) entry.outputSchema = normalize(tool.outputSchema);
