@@ -1,0 +1,10 @@
+{
+  "$schema":"./node_modules/wrangler/config-schema.json",
+  "name":"gh-projects-code-mode-local-fixture",
+  "main":"src/worker.mjs",
+  "compatibility_date":"2026-12-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":false,
+  "preview_urls":false,
+  "worker_loaders":[{"binding":"LOADER"}]
+}
