@@ -8,11 +8,13 @@
       "cwd": ".",
       "env_vars": [
         "GH_PROJECTS_BACKEND",
+        "GH_PROJECTS_LIST_BACKEND",
         "GH_PROJECTS_TOKEN",
         "GITHUB_TOKEN",
         "GH_PROJECTS_API_URL",
         "GH_PROJECTS_GRAPHQL_URL",
-        "GH_PROJECTS_DISABLE_BROWSER_UI"
+        "GH_PROJECTS_DISABLE_BROWSER_UI",
+        "NODE_USE_ENV_PROXY"
       ]
     }
   }
