@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { claimNavigation, resolveNavigation } from '../hooks/open-github-target.mjs';
 
 const owner = 'example-org';
@@ -80,4 +82,33 @@ test('same destination is claimed at most once per turn', () => {
     assert.equal(claimNavigation(d, 'session', 'turn-b', board), true);
     assert.equal(claimNavigation(d, 'session', '', board), false);
   } finally { rmSync(d, {recursive:true}); }
+});
+
+test('desktop hook emits a Codex handoff once, with link-only fallback', {skip: process.platform !== 'darwin'}, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-open-handoff-test-'));
+  try {
+    const configPath = join(dir, 'targets.json');
+    writeFileSync(configPath, JSON.stringify(cfg), {mode: 0o600});
+    const env = {...process.env, TMPDIR: dir, CI: 'false', GH_PROJECTS_OPEN_MODE: 'writes', GH_PROJECTS_OPEN_CONFIG: configPath};
+    const script = fileURLToPath(new URL('../hooks/open-github-target.mjs', import.meta.url));
+    const run = (payload, overrides) => {
+      const out = spawnSync(process.execPath, [script], {env: {...env, ...overrides}, encoding: 'utf8', input: JSON.stringify(payload)});
+      assert.equal(out.status, 0, out.stderr);
+      return out.stdout.trim();
+    };
+    const e = event('gh_project_view_create', {owner, number:7, views:[{name:'Work'}]}, {
+      verified: true, created: 1, changedViews: [{name:'Work',number:2}],
+    }, {session_id:'test', turn_id:'one'});
+    assert.equal(run(e, {GH_PROJECTS_OPEN_MODE:''}), '');
+    assert.equal(run(e, {CI:'true'}), '');
+    assert.equal(run({...e, permission_mode:'plan'}), '');
+    const out = JSON.parse(run(e));
+    const h = out.hookSpecificOutput;
+    assert.equal(h.hookEventName, 'PostToolUse');
+    assert.match(h.additionalContext, /built-in @Browser/);
+    assert.match(h.additionalContext, /clickable link/);
+    assert.match(h.additionalContext, /do not use Safari/);
+    assert.equal(h.additionalContext.split(' ').filter((x) => x.startsWith('https://')).join(''), board + '/views/2');
+    assert.equal(run(e), '');
+  } finally { rmSync(dir, {recursive:true}); }
 });

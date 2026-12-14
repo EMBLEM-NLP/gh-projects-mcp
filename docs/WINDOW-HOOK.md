@@ -1,10 +1,14 @@
-# Local GitHub window hook (opt-in)
+# Codex browser handoff (opt-in)
 
 This sample Codex `PostToolUse` handler is a client-side convenience, not an MCP
 server hook or an authorization mechanism. It never calls GitHub, changes
-permissions or executes any command from a tool result. It invokes macOS
-`/usr/bin/open` only with a canonical HTTPS GitHub destination. It does not
-register automatically or run on non-macOS clients.
+permissions, launches a browser process or executes any command from a tool
+result. It supplies the exact canonical HTTPS GitHub target to Codex through
+`PostToolUse` `additionalContext`. Codex can show that target with its built-in
+`@Browser`. If browser use is unavailable, blocked or declined, Codex should
+return the clickable link instead. There is no Safari or shell fallback.
+This relies on the agent acting on hook context, not a direct app command.
+It does not register automatically or run on non-macOS clients.
 
 ## Routing
 
@@ -20,9 +24,8 @@ success message. Both are deliberately excluded, as are issue metadata edits
 and view reapplications without proof of a new change. Older sub-issue tool
 versions without a readback receipt do not open a window.
 Read calls, previews, errors, unrecognized schemas, plan mode and CI do not
-trigger navigation. Approvals remain entirely on the original tool call. A local
-marker suppresses repeated opens of the same URL within a Codex turn. macOS's
-default browser decides whether to reuse an existing tab across turns.
+produce a handoff. Approvals remain entirely on the original tool call. A local
+marker suppresses repeat handoffs for the same destination within a Codex turn.
 
 ## Enable on an interactive Mac only
 
@@ -39,7 +42,8 @@ default browser decides whether to reuse an existing tab across turns.
    interactive Codex process that will run it. Do not export these variables
    globally or in a scheduled/headless Codex job. Unset the mode to turn it off.
 
-See [Codex hook docs](https://learn.chatgpt.com/docs/hooks#posttooluse). The
+See [Codex hook docs](https://learn.chatgpt.com/docs/hooks#posttooluse) and the
+[built-in browser guide](https://learn.chatgpt.com/docs/browser#computer-use-in-the-browser). The
 examples are not installed or activated by the plugin. Dot, ChatGPT or cloud
 clients should deliver the verified link in their own UI rather than try to
 open a window on a remote MCP host. Verify any additional tool result shape

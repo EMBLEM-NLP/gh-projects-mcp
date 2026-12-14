@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -134,7 +133,17 @@ async function main() {
     const event = JSON.parse(raw);
     const url = resolveNavigation(event, config);
     if (!url || !claimNavigation(join(tmpdir(), 'gh-projects-open-target-v1'), event.session_id, event.turn_id, url)) return;
-    spawnSync('/usr/bin/open', [url], { stdio: 'ignore', timeout: 3000 });
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PostToolUse',
+        additionalContext: [
+          'A verified GitHub write finished. Its exact destination is: ' + url,
+          'In this interactive Codex desktop chat, use the built-in @Browser to show this exact URL in a visible tab as a read-only navigation. Reuse the exact tab if it is already open and can be shown.',
+          'If the built-in browser is unavailable, access is denied, sign-in is required, or the user has declined navigation, do not use Safari, another browser, or shell commands. Include the destination as a clickable link in your reply instead.',
+          'This is navigation only. Do not repeat the GitHub write or change anything on the destination.',
+        ].join(' '),
+      },
+    }) + '\n');
   } catch {
     // An optional display hook must never fail or replay the GitHub tool call.
   }

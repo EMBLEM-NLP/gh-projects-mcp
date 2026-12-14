@@ -153,6 +153,6 @@ items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
 
-## Optional local window hook
+## Optional Codex browser handoff
 
-See [the client-side setup](docs/WINDOW-HOOK.md) to open a verified GitHub destination after successful writes. The examples are not enabled by default.
+See [the client-side setup](docs/WINDOW-HOOK.md) to hand a verified GitHub destination to the built-in browser after successful writes. The examples are not enabled by default.
