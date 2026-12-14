@@ -23,6 +23,10 @@ The skill is generic. Never hardcode an owner, project number, project ID, field
 3. Before editing project field values, call `gh_project_field_list` and resolve current field/option IDs. Never reuse IDs from memory.
 4. For destructive operations, preserve the tool's `confirm:true` requirement. Do not manufacture confirmation on the user's behalf.
 
+## API-first execution
+
+Use MCP, the shared SDK, authenticated CLI, then documented REST or GraphQL as capabilities permit. Preserve the same approvals. Never use a fallback to evade a denial. Read back state after a session failure before considering another write. Before any browser fallback record operation, capability gap, reason and tracking URL or proposed remediation. Record verification afterward.
+
 ## Intent routing
 
 | Intent | MCP tools |
@@ -84,7 +88,11 @@ For EMBLEM-NLP Project #1 specifically, issue #28 in this repository is the dogf
 - Sub-issue tools need issue GraphQL node IDs; obtain them from `gh_issue_list`.
 - `gh_project_field_option_update` replaces the option collection but now preserves existing option IDs automatically for unchanged names and unambiguous renames. Supply explicit IDs for ambiguous renames; removing options requires `allowRemove:true` and reports removed IDs/names.
 
+For complete audits use `gh_project_export`. Check `gh_project_item_scope` before field writes. Use `gh_project_access` and `gh_project_issue_fields` for organization discovery. Use `gh_project_workflow_list` and `gh_project_workflow_view` for workflow inspection. Unlinking requires confirmation.
+
 ## Views and browser capability
+
+Prefer `gh_project_view_create_ordered` for new sorted/grouped views. Existing-view sorting and hierarchy display remain unsupported by this API.
 
 Ordinary Project view CRUD is API-backed: create, rename, layout, filter, ordered visible fields, and delete do not require a browser.
 
