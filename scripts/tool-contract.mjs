@@ -1,3 +1,4 @@
+import { approvalMetadata } from '../lib/approval-contract.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,7 @@ function normalize(value) {
 }
 
 function capabilityTags(name) {
+  if (name === 'gh_resource_links') return ['offline'];
   if (name === 'gh_project_view_create' || name === 'gh_project_view_edit') {
     return ['github', 'browser-ui:groupBy'];
   }
@@ -38,14 +40,11 @@ function capabilityTags(name) {
 }
 
 function contractTool(tool) {
-  const required = tool.inputSchema?.required ?? [];
-  const confirmRequired = required.includes('confirm');
   const entry = {
     name: tool.name,
     description: tool.description ?? '',
     inputSchema: normalize(tool.inputSchema ?? {}),
-    destructive: confirmRequired,
-    confirmationRequired: confirmRequired,
+    ...approvalMetadata(tool),
     capabilities: capabilityTags(tool.name),
   };
   if (tool.outputSchema) entry.outputSchema = normalize(tool.outputSchema);
