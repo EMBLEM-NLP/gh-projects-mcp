@@ -1,3 +1,4 @@
+import { approvalMetadata } from '../lib/approval-contract.mjs';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,8 @@ function expectedProtocolTools() {
     .map((tool) => ({
       name: tool.name,
       description: tool.description,
+      approval: normalize({ destructive: tool.destructive, confirmationRequired: tool.confirmationRequired,
+        conditionalApproval: tool.conditionalApproval }),
       inputSchema: normalize(tool.inputSchema),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))
@@ -42,6 +45,7 @@ function actualProtocolTools(tools) {
     .map((tool) => ({
       name: tool.name,
       description: tool.description ?? '',
+      approval: normalize({ conditionalApproval: undefined, ...approvalMetadata(tool) }),
       inputSchema: normalize(tool.inputSchema ?? {}),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))

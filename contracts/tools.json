@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 47,
+  "toolCount": 58,
   "tools": [
     {
       "capabilities": [
@@ -520,6 +520,83 @@
         "github"
       ],
       "confirmationRequired": false,
+      "description": "Inspect visibility, viewer update rights and linked teams. Direct collaborator roles unavailable.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_access"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": true,
+      "description": "Update one organization project role. Confirm exact actor and role. NONE removes direct access.",
+      "destructive": true,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "True after approval of this exact change.",
+            "type": "boolean"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "ADMIN",
+              "WRITER",
+              "READER",
+              "NONE"
+            ],
+            "type": "string"
+          },
+          "teamSlug": {
+            "$ref": "#/properties/owner"
+          },
+          "user": {
+            "$ref": "#/properties/owner"
+          }
+        },
+        "required": [
+          "owner",
+          "number",
+          "confirm",
+          "role"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_collaborator_set"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
       "description": "Copy a project to a new one (fields/views copied; items only with drafts:true).",
       "destructive": false,
       "inputSchema": {
@@ -733,6 +810,64 @@
         "type": "object"
       },
       "name": "gh_project_edit"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Read all pages of project field definitions, views, status updates and items with status, parent and progress. JSON or CSV. Fails on pagination gaps. Excludes private content unavailable to the viewer.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "archive": {
+            "default": "active",
+            "enum": [
+              "active",
+              "archived",
+              "all"
+            ],
+            "type": "string"
+          },
+          "format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "csv"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          },
+          "pageSize": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "statusField": {
+            "default": "Status",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_export"
     },
     {
       "capabilities": [
@@ -962,6 +1097,84 @@
       "capabilities": [
         "github"
       ],
+      "confirmationRequired": true,
+      "description": "Attach or detach a reusable issue field. Detach requires both source and project field IDs.",
+      "destructive": true,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "attach",
+              "detach"
+            ],
+            "type": "string"
+          },
+          "confirm": {
+            "description": "True after approval of this exact change.",
+            "type": "boolean"
+          },
+          "issueFieldId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          },
+          "projectFieldId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "number",
+          "confirm",
+          "issueFieldId",
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_issue_field_set"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "List organization issue fields and their project attachments with distinct IDs.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_issue_fields"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
       "confirmationRequired": false,
       "description": "Add an existing issue or pull request to a project board by URL.",
       "destructive": false,
@@ -1126,6 +1339,16 @@
             "description": "Project item node ID",
             "type": "string"
           },
+          "number": {
+            "description": "Expected project number. Supply with owner.",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "Expected project owner login. Supply with number.",
+            "minLength": 1,
+            "type": "string"
+          },
           "projectId": {
             "description": "Project node ID (e.g. \"PVT_kwHODNwyZM4B...\")",
             "type": "string"
@@ -1237,6 +1460,49 @@
         "github"
       ],
       "confirmationRequired": false,
+      "description": "Read-only. Verify the board owner and both item and field memberships before editing.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "fieldId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "itemId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "number": {
+            "description": "Expected project number. Supply with owner.",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "description": "Expected project owner login. Supply with number.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "projectId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "itemId",
+          "fieldId"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_item_scope"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
       "description": "Configure an ITERATION field using GitHub's current schema. startDate/duration default from the first requested iteration for backwards compatibility; existing titles are preserved when omitted and the mutation is round-trip verified.",
       "destructive": false,
       "inputSchema": {
@@ -1297,29 +1563,32 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Link a GitHub Project to a repository (or team), so items in that repo can be auto-added and the project shows up on the repo page.",
+      "description": "Link or unlink exactly one owner/repo or org/team-slug. Linking is separate from access grants.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
           "number": {
-            "description": "Project number",
-            "type": "number"
+            "exclusiveMinimum": 0,
+            "type": "integer"
           },
           "owner": {
-            "description": "Project owner login",
+            "pattern": "^[a-zA-Z0-9_-]+$",
             "type": "string"
           },
           "repo": {
-            "description": "Repository to link, as \"owner/repo\"",
+            "pattern": "^[\\w-]+\\/[\\w.-]+$",
+            "type": "string"
+          },
+          "team": {
+            "pattern": "^[\\w-]+\\/[\\w-]+$",
             "type": "string"
           }
         },
         "required": [
-          "number",
           "owner",
-          "repo"
+          "number"
         ],
         "type": "object"
       },
@@ -1336,8 +1605,21 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "limit": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
           "owner": {
-            "description": "GitHub username or org login, e.g. \"thisis-romar\"",
+            "description": "GitHub username or org login",
+            "type": "string"
+          },
+          "state": {
+            "description": "Explicit filters enumerate pages before limiting. Omit both controls for legacy behavior.",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
             "type": "string"
           }
         },
@@ -1440,33 +1722,38 @@
       "capabilities": [
         "github"
       ],
-      "confirmationRequired": false,
-      "description": "Unlink a project from a repository or team (mirror of gh_project_link).",
-      "destructive": false,
+      "confirmationRequired": true,
+      "description": "Link or unlink exactly one owner/repo or org/team-slug. Linking is separate from access grants.",
+      "destructive": true,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "confirm": {
+            "description": "True after approval of this exact change.",
+            "type": "boolean"
+          },
           "number": {
-            "description": "Project number",
-            "type": "number"
+            "exclusiveMinimum": 0,
+            "type": "integer"
           },
           "owner": {
-            "description": "Project owner login",
+            "pattern": "^[a-zA-Z0-9_-]+$",
             "type": "string"
           },
           "repo": {
-            "description": "Repository to unlink, as \"owner/repo\"",
+            "pattern": "^[\\w-]+\\/[\\w.-]+$",
             "type": "string"
           },
           "team": {
-            "description": "Team to unlink, as \"org/team-slug\"",
+            "pattern": "^[\\w-]+\\/[\\w-]+$",
             "type": "string"
           }
         },
         "required": [
           "owner",
-          "number"
+          "number",
+          "confirm"
         ],
         "type": "object"
       },
@@ -1541,6 +1828,11 @@
                   "description": "UI-only fallback: field name used for grouping, e.g. Status",
                   "type": "string"
                 },
+                "groupByFieldId": {
+                  "description": "Horizontal grouping via gh_project_view_create_ordered only",
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "layout": {
                   "description": "Default: table",
                   "enum": [
@@ -1551,6 +1843,41 @@
                   "type": "string"
                 },
                 "name": {
+                  "type": "string"
+                },
+                "showHierarchy": {
+                  "description": "Unsupported by the public view API. Supplying this option returns a diagnostic before any write.",
+                  "type": "boolean"
+                },
+                "sortBy": {
+                  "description": "Creation only via gh_project_view_create_ordered. Ordered criteria using GraphQL field IDs.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "direction": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      },
+                      "fieldId": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "fieldId",
+                      "direction"
+                    ],
+                    "type": "object"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "verticalGroupByFieldId": {
+                  "description": "Board column field via gh_project_view_create_ordered only",
+                  "minLength": 1,
                   "type": "string"
                 },
                 "visibleFieldIds": {
@@ -1578,6 +1905,98 @@
         "type": "object"
       },
       "name": "gh_project_view_create"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Create one new sorted or grouped Project view via REST and verify via GraphQL. Requires field node IDs from this project. Cannot change an existing view or toggle hierarchy.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "filter": {
+            "type": "string"
+          },
+          "groupByFieldId": {
+            "description": "Horizontal grouping via gh_project_view_create_ordered only",
+            "minLength": 1,
+            "type": "string"
+          },
+          "layout": {
+            "enum": [
+              "table",
+              "board",
+              "roadmap"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
+          },
+          "showHierarchy": {
+            "description": "Unsupported by the public view API. Supplying this option returns a diagnostic before any write.",
+            "type": "boolean"
+          },
+          "sortBy": {
+            "description": "Creation only via gh_project_view_create_ordered. Ordered criteria using GraphQL field IDs.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                "fieldId": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fieldId",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "verticalGroupByFieldId": {
+            "description": "Board column field via gh_project_view_create_ordered only",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibleFieldIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner",
+          "number",
+          "name",
+          "layout"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_view_create_ordered"
     },
     {
       "capabilities": [
@@ -1637,6 +2056,11 @@
             "description": "UI-only fallback: Group by field name",
             "type": "string"
           },
+          "groupByFieldId": {
+            "description": "Horizontal grouping via gh_project_view_create_ordered only",
+            "minLength": 1,
+            "type": "string"
+          },
           "layout": {
             "enum": [
               "table",
@@ -1655,6 +2079,41 @@
           },
           "owner": {
             "description": "Project owner login",
+            "type": "string"
+          },
+          "showHierarchy": {
+            "description": "Unsupported by the public view API. Supplying this option returns a diagnostic before any write.",
+            "type": "boolean"
+          },
+          "sortBy": {
+            "description": "Creation only via gh_project_view_create_ordered. Ordered criteria using GraphQL field IDs.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                "fieldId": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fieldId",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "verticalGroupByFieldId": {
+            "description": "Board column field via gh_project_view_create_ordered only",
+            "minLength": 1,
             "type": "string"
           },
           "viewName": {
@@ -1752,6 +2211,198 @@
       "capabilities": [
         "github"
       ],
+      "confirmationRequired": true,
+      "description": "Delete the exact project workflow after checking its project, number and node ID. Requires confirm:true.",
+      "destructive": true,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "projectId": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "workflowId": {
+            "$ref": "#/properties/projectId"
+          },
+          "workflowNumber": {
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId",
+          "workflowNumber",
+          "workflowId",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_workflow_delete"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Read one page of GitHub Projects workflows (up to 100). Follow nextCursor while hasNextPage.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Opaque nextCursor from the same connection and project",
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "projectId": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_workflow_list"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Read a GitHub Projects workflow by its project ID and workflow number.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "workflowNumber": {
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId",
+          "workflowNumber"
+        ],
+        "type": "object"
+      },
+      "name": "gh_project_workflow_view"
+    },
+    {
+      "capabilities": [
+        "offline"
+      ],
+      "confirmationRequired": false,
+      "description": "Offline. Supply verified resources for canonical Markdown links, or markdown and optional repository (owner/name) to check references. Does not check destination availability.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "maxLength": 250000,
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "resources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "repo",
+                    "issue",
+                    "pr",
+                    "project",
+                    "view",
+                    "branch",
+                    "commit",
+                    "run",
+                    "file",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                "number": {
+                  "description": "Resource number or run ID. For a view use its view number.",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "ownerType": {
+                  "description": "Required for projects and views",
+                  "enum": [
+                    "org",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "projectNumber": {
+                  "description": "Parent project number for views",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "ref": {
+                  "description": "Branch, commit SHA, or file revision",
+                  "type": "string"
+                },
+                "repo": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "gh_resource_links"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
       "confirmationRequired": false,
       "description": "Post a status update on a project (the \"Add status update\" feature on the project overview page). Requires project write scope.",
       "destructive": false,
@@ -1767,6 +2418,10 @@
             "description": "Project node ID",
             "type": "string"
           },
+          "startDate": {
+            "format": "date",
+            "type": "string"
+          },
           "status": {
             "description": "Status value",
             "enum": [
@@ -1776,6 +2431,10 @@
               "COMPLETE",
               "INACTIVE"
             ],
+            "type": "string"
+          },
+          "targetDate": {
+            "format": "date",
             "type": "string"
           }
         },
@@ -1864,14 +2523,26 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "List a project's status updates (id, status, body, dates).",
+      "description": "List all project status updates as an array. Supply pageSize or cursor for a page with nodes, totalCount, hasNextPage and nextCursor.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "cursor": {
+            "description": "Opaque nextCursor from the same connection and project",
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
           "projectId": {
-            "description": "Project node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1886,19 +2557,37 @@
       "capabilities": [
         "github"
       ],
-      "confirmationRequired": false,
-      "description": "Link an issue as a sub-issue of a parent (epic) issue. Both IDs must be GraphQL node IDs (not issue numbers) — get them from the `id` field returned by gh_issue_list.",
+      "conditionalApproval": {
+        "bind": [
+          "parentNodeId",
+          "childNodeId"
+        ],
+        "default": false,
+        "equals": true,
+        "otherwise": "readOnly",
+        "parameter": "apply"
+      },
+      "confirmationRequired": true,
+      "description": "Preview native sub-issue linking for two issue node IDs in the same repository. Only set apply=true with user approval for this exact pair. Never moves a child from another parent. Get node IDs from gh_issue_list.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "apply": {
+            "description": "Default false: read-only preview. True: attach only if the child has no parent.",
+            "type": "boolean"
+          },
           "childNodeId": {
-            "description": "Child issue GraphQL node ID to attach as a sub-issue",
+            "description": "Child issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           },
           "parentNodeId": {
-            "description": "Parent (epic) issue GraphQL node ID",
+            "description": "Parent issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },

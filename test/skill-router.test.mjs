@@ -12,26 +12,10 @@ function skillReferencedTools() {
   return new Set(md.match(/gh_[a-z_]+/g) ?? []);
 }
 
-// Every tool actually registered, parsed from the first string arg of each
-// server.tool(...) call across the server and its tool modules.
+// The generated contract covers dynamic registrations. CI checks it against both live transports.
 function registeredTools() {
-  const files = [
-    'server.mjs',
-    'lib/server-factory.mjs',
-    'lib/tools-views-graphql.mjs',
-    'lib/tools-pr.mjs',
-    'lib/tools-issue-lifecycle.mjs',
-    'lib/tools-issue-inspect.mjs',
-    'lib/tools-workflows.mjs',
-  ];
-  const names = new Set();
-  for (const f of files) {
-    const src = readFileSync(join(repoRoot, f), 'utf8');
-    for (const m of src.matchAll(/server\.tool\(\s*['"]([^'"]+)['"]/g)) {
-      names.add(m[1]);
-    }
-  }
-  return names;
+  const contract = JSON.parse(readFileSync(join(repoRoot, 'contracts/tools.json'), 'utf8'));
+  return new Set(contract.tools.map(tool => tool.name));
 }
 
 test('every tool the canonical skill router references is registered in the server', () => {
