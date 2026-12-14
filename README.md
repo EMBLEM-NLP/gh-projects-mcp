@@ -153,3 +153,18 @@ dedicated tools when more detail is needed. Status counts cover only returned
 items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
+
+## Project administration and API coverage
+
+- [Ownership checks, API routing and hosted acceptance](docs/api-first.md)
+- [Project access, teams and reusable organization fields](docs/project-admin.md)
+- [Paginated JSON and CSV export](docs/project-export.md)
+- [Workflows and status updates](docs/project-operations.md)
+- [Sorted and grouped views](docs/ordered-views.md)
+
+Use `gh_project_list` with state open, closed or all and an optional limit. Explicit
+controls filter the available pages before limiting and report truncation. The
+hosted read-only list route is limited to the records its upstream returns.
+`gh_project_field_list` follows cursors and includes isIssueField. Status update
+creation accepts startDate and targetDate in YYYY-MM-DD form. Project unlink
+now requires explicit confirmation.

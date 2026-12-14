@@ -34,13 +34,14 @@ project number.
    commands, whenever an equivalent tool exists — they already encode the gotchas below (reserved
    field names, GraphQL variable typing, view-layout limitations). Pull requests: `gh_pr_create`,
    `gh_pr_list`, `gh_pr_merge` (merge is confirm-gated).
-2. **`gh` CLI directly** (`gh issue view`, `gh pr list`, etc.) — for read-only lookups that don't
+2. **Shared SDK** when it covers a missing operation under the same authorization.
+3. **`gh` CLI directly** (`gh issue view`, `gh pr list`, etc.) — for read-only lookups that don't
    have a wrapping tool yet.
-3. **`gh api graphql` directly** — for mutations/queries not yet covered by `gh-projects-mcp`
+4. **Documented REST or GraphQL** — for mutations/queries not yet covered by `gh-projects-mcp`
    (Insights charts and workflow authoring beyond the covered Auto-add tool — see "Not yet in the MCP" below). On Windows, always build these via `spawnSync`
    with a `-f query=...` argument array, never `execSync` with an interpolated string — shell
    argument splitting breaks multi-word GraphQL queries.
-4. **Playwright, ad hoc** — should rarely be needed. Normal view CRUD is GraphQL-backed through
+5. **Browser fallback** — record the capability gap, tracking URL and verification. Never bypass a denied operation. Prefer `gh_project_view_create_ordered` for new sorted/grouped views. UI work — should rarely be needed. Normal view CRUD is GraphQL-backed through
    `gh_project_view_create` / `gh_project_view_edit` / `gh_project_view_delete`; only optional `groupBy`
    uses the MCP's isolated Edge/CDP fallback. Reach for raw Playwright only for genuinely UI-only
    features the MCP does not cover (for example Insights authoring or workflow types other than the covered Auto-add tool).
@@ -55,7 +56,7 @@ UI/API surfaces.
 
 Genuinely UI-only (no API — these still need Playwright/CDP or project-local scripts):
 - Insights chart creation/rename (no API — sidebar Configure panel + modal rename dialog)
-- Project workflow authoring beyond Auto-add (for example auto-archive) — only `deleteProjectV2Workflow` has an API; Auto-add is covered by `gh_project_workflow_autoadd_configure`
+- Project workflow authoring beyond Auto-add (for example auto-archive) — workflow reads and deletion are API-backed; Auto-add is covered by `gh_project_workflow_autoadd_configure`
 
 Now covered by `gh-projects-mcp` tools (no longer "not yet"):
 - Auto-add workflow configuration → `gh_project_workflow_autoadd_configure` (browser-only; omission clears any existing filter and repo+filter are both verified)
