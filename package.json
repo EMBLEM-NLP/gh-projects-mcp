@@ -5,7 +5,8 @@
   "type": "module",
   "bin": {
     "gh-projects-mcp": "./server.mjs",
-    "gh-projects-mcp-http": "./server-http.mjs"
+    "gh-projects-mcp-http": "./server-http.mjs",
+    "gh-resource-links": "scripts/resource-links.mjs"
   },
   "scripts": {
     "start": "node server.mjs",
@@ -15,10 +16,14 @@
     "contract:check": "node scripts/tool-contract.mjs check",
     "contract:write": "node scripts/tool-contract.mjs write",
     "contract:verify": "node scripts/tool-contract.mjs verify",
-    "package:verify": "node scripts/client-package-contract.mjs"
+    "package:verify": "node scripts/client-package-contract.mjs",
+    "links:check": "node scripts/resource-links.mjs check",
+    "links:ci": "node scripts/resource-links.mjs tracked --repo EMBLEM-NLP/gh-projects-mcp",
+    "links:format": "node scripts/resource-links.mjs format"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "commonmark": "0.31.2",
     "playwright": "^1.59.1",
     "zod": "^3.24.0"
   },

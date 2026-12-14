@@ -1,3 +1,4 @@
+import { approvalMetadata } from '../lib/approval-contract.mjs';
 /**
  * #60 — remote HTTP MCP transport: end-to-end tests against a real
  * `node:http` server bound to 127.0.0.1 on an ephemeral port (never a
@@ -43,6 +44,8 @@ function expectedProtocolTools() {
     .map((tool) => ({
       name: tool.name,
       description: tool.description,
+      approval: normalize({ destructive: tool.destructive, confirmationRequired: tool.confirmationRequired,
+        conditionalApproval: tool.conditionalApproval }),
       inputSchema: normalize(tool.inputSchema),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))
@@ -54,6 +57,7 @@ function actualProtocolTools(tools) {
     .map((tool) => ({
       name: tool.name,
       description: tool.description ?? '',
+      approval: normalize({ conditionalApproval: undefined, ...approvalMetadata(tool) }),
       inputSchema: normalize(tool.inputSchema ?? {}),
       ...(tool.outputSchema ? { outputSchema: normalize(tool.outputSchema) } : {}),
     }))
@@ -250,6 +254,76 @@ test('HTTP transport tools/list matches contracts/tools.json exactly (extends #6
       const expected = expectedProtocolTools();
       assert.equal(actual.length, expected.length);
       assert.equal(JSON.stringify(actual), JSON.stringify(expected));
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+test('native sub-issue preview, guarded attach and readback use the request-scoped HTTP backend', async () => {
+  const ops = [];
+  let written = false;
+  const fake = {
+    gql(query) {
+      if (query.includes('mutation')) {
+        ops.push('mutation');
+        written = true;
+        assert.match(query, /replaceParent:false/);
+        return { data: { addSubIssue: { issue: { id: 'P' }, subIssue: { id: 'C', parent: { id: 'P' } } } } };
+      }
+      ops.push('query');
+      return { data: {
+        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
+        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: written ? { id: 'P' } : null },
+      } };
+    },
+  };
+  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
+    const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, 'fixture-token');
+    try {
+      await client.connect(transport);
+      const pair = { parentNodeId: 'P', childNodeId: 'C' };
+      const peek = await client.callTool({ name: 'gh_subissue_link', arguments: pair });
+      assert.equal(JSON.parse(peek.content[0].text).status, 'would_link');
+      assert.deepEqual(ops, ['query']);
+      const preview = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: false } });
+      assert.equal(JSON.parse(preview.content[0].text).status, 'would_link');
+      assert.deepEqual(ops, ['query', 'query']);
+      ops.length = 0;
+      const write = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: true } });
+      const result = JSON.parse(write.content[0].text);
+      assert.equal(result.status, 'linked');
+      assert.deepEqual(result.receipt, { relationshipVerified: true, mutationAcknowledged: true });
+      assert.deepEqual(ops, ['query', 'mutation', 'query']);
+    } finally {
+      await client.close();
+    }
+  });
+});
+
+test('native sub-issue failure preserves its cause and redacts the HTTP request credential', async () => {
+  const ops = [];
+  const token = 'opaque-request-fixture-credential';
+  const fake = {
+    token,
+    gql(query) {
+      ops.push(query.includes('mutation') ? 'mutation' : 'query');
+      if (query.includes('mutation')) throw new Error(`GitHub API 403 Forbidden: Resource not accessible by integration (${token})`);
+      return { data: {
+        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
+        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: null },
+      } };
+    },
+  };
+  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
+    const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, token);
+    try {
+      await client.connect(transport);
+      const result = await client.callTool({ name: 'gh_subissue_link', arguments: { parentNodeId: 'P', childNodeId: 'C', apply: true } });
+      assert.equal(result.isError, true);
+      assert.match(result.content[0].text, /Mutation error: GitHub API 403 Forbidden: Resource not accessible by integration/);
+      assert.doesNotMatch(result.content[0].text, /opaque-request-fixture-credential/);
+      assert.deepEqual(ops, ['query', 'mutation', 'query']);
     } finally {
       await client.close();
     }
