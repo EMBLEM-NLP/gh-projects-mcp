@@ -77,3 +77,11 @@ test('MCP registers one read-only operation and forwards filters as variables', 
     await server.close();
   }
 });
+
+test('snapshot normalizes conflicting GraphQL PR and issue state enum types', () => {
+  const result = summarizeSnapshot(fixture({items:[
+    {...item('p'),content:{id:'pr',prState:'MERGED'}},
+    {...item('i'),content:{id:'issue',state:'OPEN'}},
+  ]}),input);
+  assert.deepEqual(result.items.nodes.map(i=>i.content),[{id:'pr',state:'MERGED'},{id:'issue',state:'OPEN'}]);
+});

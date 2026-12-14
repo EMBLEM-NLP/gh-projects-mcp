@@ -6,9 +6,11 @@ MCP server for managing [GitHub Projects v2](https://docs.github.com/en/issues/p
 fields, items, views, sub-issues, and status updates — from any repo, chat, or editor that speaks MCP
 (Claude Code, Claude Desktop, VS Code Copilot, etc.).
 
-Every tool takes `owner`/`repo`/project `number` as explicit parameters. Nothing is hardcoded to one
+Project tools take `owner`/`repo`/project `number` as explicit parameters. Nothing is hardcoded to one
 project, so the same server works across all your GitHub Projects boards without copying scripts
 into every repo.
+
+[Deployment diagnostics](docs/deployment-diagnostics.md) report the running revision, tool inventory and drift against upstream main.
 
 ## Why this exists
 
@@ -153,3 +155,74 @@ dedicated tools when more detail is needed. Status counts cover only returned
 items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
+
+## Project administration and API coverage
+
+- [Ownership checks, API routing and hosted acceptance](docs/api-first.md)
+- [Project access, teams and reusable organization fields](docs/project-admin.md)
+- [Paginated JSON and CSV export](docs/project-export.md)
+- [Workflows and status updates](docs/project-operations.md)
+- [Sorted and grouped views](docs/ordered-views.md)
+
+Use `gh_project_list` with state open, closed or all and an optional limit. Explicit
+controls filter the available pages before limiting and report truncation. The
+hosted read-only list route is limited to the records its upstream returns.
+`gh_project_field_list` follows cursors and includes isIssueField. Status update
+creation accepts startDate and targetDate in YYYY-MM-DD form. Project unlink
+now requires explicit confirmation.
+### Link existing issues as native sub-issues
+
+Native issue relationships are independent of Projects boards and Markdown checklists. Use `gh_issue_list` to get both issue node IDs, then call `gh_subissue_link` with `parentNodeId` and `childNodeId`. The default call is a read-only preview. After approval for the displayed pair, repeat with `apply: true`. The tool accepts only two issues in the same repository. It reports already-linked and conflicting parents without writing, and never sends a replace-parent mutation. A confirmed write reports the new relationship; if GitHub does not confirm it, preview again before retrying.
+
+The shared tool is exposed by stdio and HTTP. A scoped relay may still deny it: deploy against the matching tool contract, configure repository scope, and preserve approval around apply. Verify each client independently with the same pair in a dedicated test repository before enabling production use. For a cloud-only check, use that environment's own GitHub credential and backend rather than a desktop tunnel.
+
+### Conditional approval contract
+
+The [tool manifest](contracts/tools.json) keeps schema version 1 and adds
+`conditionalApproval` on `gh_subissue_link`. Its conservative
+`confirmationRequired: true` tells legacy consumers to gate the entire tool.
+Clients that cannot interpret the condition should require approval for every
+call or deny the tool. Do not inject `confirm` into this tool's arguments.
+
+Validate inputs against the matching deployed schema first. Read the boolean
+named by `parameter`, using `default` only when absent. Reject malformed values.
+When it matches `equals`, obtain explicit approval for this operation and the
+ordered IDs in `bind`. Changing either ID requires new approval. Otherwise
+`otherwise: "readOnly"` describes the preview. Thus missing or false `apply`
+previews, and true requests a write. An existing parent is never replaced.
+Other destructive tools still require literal `confirm: true`.
+
+The condition is generated from the reviewed tool policy and validated against
+the schema on both backends and client packages. It lives in the manifest,
+outside the standard MCP tool listing. Hosts must still enforce authorization,
+repository scope and approval independently. A false confirmation flag alone
+does not establish read-only behavior. Never apply preview semantics to an older
+server without the matching optional boolean input and verified implementation.
+## Resource links and generated reports
+
+The [agent policy](AGENTS.md) applies to human-facing responses. Use the shared
+offline formatter for verified resource identities. Existing tool payloads stay unchanged.
+
+```sh
+echo '{"kind":"issue","owner":"EMBLEM-NLP","repo":"gh-projects-mcp","number":95,"title":"Resource Hyperlinking & Referential Integrity"}' | node scripts/resource-links.mjs format -
+npm run links:check -- reports/resource-hyperlinking.md --repo EMBLEM-NLP/gh-projects-mcp
+```
+
+- **CLI** — The installed command is `gh-resource-links`. Format one JSON object or an array. Check Markdown files or stdin (`-`). Exit codes are 0 for success, 1 for link findings and 2 for invalid input or execution errors.
+- **JavaScript** — Import `resolveResource` from [resource-links.mjs](lib/resource-links.mjs) for URL, label and Markdown. Import `checkResourceLinks` from [check-resource-links.mjs](lib/check-resource-links.mjs) for diagnostics.
+- **MCP** — Call `gh_resource_links` with `resources` (1–100 records), or `markdown` and optional `repository` in owner/name form. Invalid references set isError. The tool performs no network calls.
+- **Fields** — Supply kind, owner and repo for a repository. Add number for issue, pr or run. Branch and commit require ref. Files require ref and path. Project and view use owner, ownerType (org or user) and number. Views also require projectNumber. External links require an HTTPS url. Include a verified title for descriptive output.
+
+### Enforcement
+
+Save generated reports under `reports/` or `docs/reports/`. CI checks tracked Markdown
+in both trees. To enable the staged check in a clone with no existing hook setup,
+run `git config --local core.hooksPath .githooks`. If hooks already exist, call
+`sh .githooks/pre-commit` from the existing pre-commit hook instead. For another
+repository, set its owner/name in the hook and CI commands.
+
+The check parses CommonMark, skips code, flags bare numbered references and URLs,
+and checks linked identities against destinations. Use absolute HTTPS links in
+reports. Review ordinary names, titles, permissions and destination availability
+separately. This hook cannot intercept arbitrary chat messages. Each client must
+load the policy or explicitly call the checker. See the [workstream report](reports/resource-hyperlinking.md).
