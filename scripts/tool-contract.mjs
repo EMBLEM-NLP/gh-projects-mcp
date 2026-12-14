@@ -29,7 +29,7 @@ function normalize(value) {
 }
 
 function capabilityTags(name) {
-  if (name === 'gh_resource_links') return ['offline'];
+  if (['gh_resource_links', 'gh_runtime_version', 'gh_tool_inventory'].includes(name)) return ['offline'];
   if (name === 'gh_project_view_create' || name === 'gh_project_view_edit') {
     return ['github', 'browser-ui:groupBy'];
   }

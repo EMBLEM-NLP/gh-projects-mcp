@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 58,
+  "toolCount": 61,
   "tools": [
     {
       "capabilities": [
@@ -17,6 +17,20 @@
         "type": "object"
       },
       "name": "gh_auth_status"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Compare the running revision with EMBLEM-NLP/gh-projects-mcp main via a read-only GitHub request. Different does not imply behind.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "gh_deployment_drift"
     },
     {
       "capabilities": [
@@ -2401,6 +2415,20 @@
     },
     {
       "capabilities": [
+        "offline"
+      ],
+      "confirmationRequired": false,
+      "description": "Report startup revision, server version, transport and optional build and deployment timestamps. Null means unavailable.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "gh_runtime_version"
+    },
+    {
+      "capabilities": [
         "github"
       ],
       "confirmationRequired": false,
@@ -2658,6 +2686,47 @@
         "type": "object"
       },
       "name": "gh_subissue_unlink"
+    },
+    {
+      "capabilities": [
+        "offline"
+      ],
+      "confirmationRequired": false,
+      "description": "List registered, exposed and disabled server tools. Optionally supply a client surface and complete observed names plus known policy restrictions. Missing names do not imply policy denial.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "observed": {
+            "items": {
+              "pattern": "^gh_[a-z0-9_]{1,100}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "restricted": {
+            "items": {
+              "pattern": "^gh_[a-z0-9_]{1,100}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "surface": {
+            "enum": [
+              "chatgpt",
+              "dot",
+              "bridge",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "gh_tool_inventory"
     }
   ]
 }

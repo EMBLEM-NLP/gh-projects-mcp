@@ -21,7 +21,7 @@ This checkout combines [guarded native links](https://github.com/EMBLEM-NLP/gh-p
 [conditional approval](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/104),
 [resource hyperlinks](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/103)
 and [project administration](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/105).
-The candidate advertises 58 tools. Check for `apply` before requesting any
+The server advertises 61 tools including [deployment diagnostics](deployment-diagnostics.md). Check for `apply` before requesting any
 sub-issue preview. A legacy server may execute the mutation immediately.
 The 46-tool bridge observed on 2026-12-14 does not expose the new membership
 probe. Its policy, approval dispatch and service restart remain host-side work.
