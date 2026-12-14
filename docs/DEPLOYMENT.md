@@ -161,3 +161,27 @@ not write log files or manage log rotation itself.
 - [ ] The container platform's liveness/readiness probe targets `GET /healthz`.
 - [ ] Log output (stderr) reaches your log aggregation, and nothing downstream re-adds request bodies
       or headers to those log lines.
+
+## Native sub-issue write policy
+
+Set `GH_PROJECTS_SUBISSUE_WRITE_REPOS` on the server process to a comma-separated
+list of exact `OWNER/REPO` names, for example `org/alpha,org/beta`. With the
+variable unset, empty, or malformed, new links fail closed. Wildcards and
+caller-supplied scope are not accepted. The same policy applies to stdio and HTTP.
+
+Preview is the default and uses the active backend's read permissions. Before
+a write the server resolves both IDs, checks repository ownership and current
+parent, and confirms the repo is in the configured write list. A child with
+a parent is never moved. Explicit `apply: true` is a request to write, not a
+proof of user consent: the host must collect approval for the exact pair.
+The allowlist does not replace GitHub token permissions or tenant isolation.
+
+The handler sends one mutation with `replaceParent: false`, then looks up the
+relationship independently. The returned receipt distinguishes verified GitHub
+state from an acknowledged mutation response. A lost or contradictory response
+never triggers an automatic retry. If readback cannot verify the relationship,
+preview the pair again before considering another write. This receipt verifies
+the native link only, not board membership, milestone, or external audit logs.
+When verification fails, the error retains a bounded, credential-redacted
+mutation diagnostic so permission, rate-limit and transport failures remain
+actionable. A verified relationship still succeeds if the mutation response was lost.

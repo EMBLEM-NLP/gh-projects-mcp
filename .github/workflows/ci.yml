@@ -13,6 +13,7 @@ jobs:
         with: { node-version: 20 }
       - run: npm ci
       - run: npm run lint
+      - run: npm run links:ci
       - run: npm test
       - run: npm run contract:check
       - run: npm run contract:verify
