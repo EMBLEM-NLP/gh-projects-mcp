@@ -182,3 +182,6 @@ state from an acknowledged mutation response. A lost or contradictory response
 never triggers an automatic retry. If readback cannot verify the relationship,
 preview the pair again before considering another write. This receipt verifies
 the native link only, not board membership, milestone, or external audit logs.
+When verification fails, the error retains a bounded, credential-redacted
+mutation diagnostic so permission, rate-limit and transport failures remain
+actionable. A verified relationship still succeeds if the mutation response was lost.
