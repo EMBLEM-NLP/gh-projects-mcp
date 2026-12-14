@@ -58,7 +58,8 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_workflow_autoadd_configure` | Configure UI-only Auto-add workflow; omitted filter explicitly clears the saved filter and repo+filter are re-verified |
 | `gh_issue_create` | Create an issue |
 | `gh_issue_list` | List issues (includes GraphQL node `id`) |
-| `gh_issue_edit` | Edit issue title/body/labels or reopen/close; close is confirm-gated |
+| `gh_issue_inspect` | Read native metadata, REST closure reason, hierarchy and dependencies. See the [offline metadata audit](docs/issue-metadata-audit.md) |
+| `gh_issue_edit` | Edit title, body, labels, assignees, milestone, issue type or state. Closing requires confirmation. |
 | `gh_issue_close` | Close an issue with completed/not-planned reason (confirm-gated) |
 | `gh_pr_create` | Open a pull request |
 | `gh_pr_list` | List pull requests (number, state, head/base, mergeability) |

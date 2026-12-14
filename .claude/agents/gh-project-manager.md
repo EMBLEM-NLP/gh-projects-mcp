@@ -72,10 +72,9 @@ The following earlier items were also mislabeled as UI-only; both are API-backed
   on these exact names — call `gh_project_field_list` first and reuse the existing field.
 - **Sub-issue linking needs GraphQL node IDs**, not issue numbers. `gh_issue_list` returns each
   issue's `id` for this reason.
-- **`gh issue edit --milestone` silently no-ops on closed issues.** Use
-  `gh api repos/{owner}/{repo}/issues/{N} -X PATCH -F milestone={number}` instead (needs the
-  milestone's number, not its title — the reverse of `gh issue create --milestone` which wants the
-  title).
+- Use `gh_issue_inspect` to check stateReason, metadata, and parent before changes. Review
+  unavailable fields and pageInfo before concluding a relationship is missing. For updates
+  use `gh_issue_edit` with milestoneNumber. Issue creation accepts a milestone title.
 - **GraphQL inline IDs containing dashes** (e.g. repo node IDs like `R_kgDOSF-8Xw`) fail inline
   parsing in a query string — always pass them via `-f varname=value`, never interpolated directly
   into the query text.
