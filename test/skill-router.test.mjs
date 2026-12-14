@@ -21,6 +21,7 @@ function registeredTools() {
     'lib/tools-views-graphql.mjs',
     'lib/tools-pr.mjs',
     'lib/tools-issue-lifecycle.mjs',
+    'lib/tools-issue-inspect.mjs',
     'lib/tools-workflows.mjs',
   ];
   const names = new Set();
