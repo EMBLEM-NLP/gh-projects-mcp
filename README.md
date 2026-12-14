@@ -153,3 +153,32 @@ dedicated tools when more detail is needed. Status counts cover only returned
 items, not the full board unless `completeForQuery` is true. Items with no
 readable single-select value are counted separately. The snapshot does not
 return issue bodies or make GitHub mutations.
+
+## Resource links and generated reports
+
+The [agent policy](AGENTS.md) applies to human-facing responses. Use the shared
+offline formatter for verified resource identities. Existing tool payloads stay unchanged.
+
+```sh
+echo '{"kind":"issue","owner":"EMBLEM-NLP","repo":"gh-projects-mcp","number":95,"title":"Resource Hyperlinking & Referential Integrity"}' | node scripts/resource-links.mjs format -
+npm run links:check -- reports/resource-hyperlinking.md --repo EMBLEM-NLP/gh-projects-mcp
+```
+
+- **CLI** — The installed command is `gh-resource-links`. Format one JSON object or an array. Check Markdown files or stdin (`-`). Exit codes are 0 for success, 1 for link findings and 2 for invalid input or execution errors.
+- **JavaScript** — Import `resolveResource` from [resource-links.mjs](lib/resource-links.mjs) for URL, label and Markdown. Import `checkResourceLinks` from [check-resource-links.mjs](lib/check-resource-links.mjs) for diagnostics.
+- **MCP** — Call `gh_resource_links` with `resources` (1–100 records), or `markdown` and optional `repository` in owner/name form. Invalid references set isError. The tool performs no network calls.
+- **Fields** — Supply kind, owner and repo for a repository. Add number for issue, pr or run. Branch and commit require ref. Files require ref and path. Project and view use owner, ownerType (org or user) and number. Views also require projectNumber. External links require an HTTPS url. Include a verified title for descriptive output.
+
+### Enforcement
+
+Save generated reports under `reports/` or `docs/reports/`. CI checks tracked Markdown
+in both trees. To enable the staged check in a clone with no existing hook setup,
+run `git config --local core.hooksPath .githooks`. If hooks already exist, call
+`sh .githooks/pre-commit` from the existing pre-commit hook instead. For another
+repository, set its owner/name in the hook and CI commands.
+
+The check parses CommonMark, skips code, flags bare numbered references and URLs,
+and checks linked identities against destinations. Use absolute HTTPS links in
+reports. Review ordinary names, titles, permissions and destination availability
+separately. This hook cannot intercept arbitrary chat messages. Each client must
+load the policy or explicitly call the checker. See the [workstream report](reports/resource-hyperlinking.md).

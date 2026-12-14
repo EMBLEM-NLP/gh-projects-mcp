@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 47,
+  "toolCount": 48,
   "tools": [
     {
       "capabilities": [
@@ -1747,6 +1747,95 @@
         "type": "object"
       },
       "name": "gh_project_workflow_autoadd_configure"
+    },
+    {
+      "capabilities": [
+        "offline"
+      ],
+      "confirmationRequired": false,
+      "description": "Offline. Supply verified resources for canonical Markdown links, or markdown and optional repository (owner/name) to check references. Does not check destination availability.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "maxLength": 250000,
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "resources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "repo",
+                    "issue",
+                    "pr",
+                    "project",
+                    "view",
+                    "branch",
+                    "commit",
+                    "run",
+                    "file",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                "number": {
+                  "description": "Resource number or run ID. For a view use its view number.",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "ownerType": {
+                  "description": "Required for projects and views",
+                  "enum": [
+                    "org",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "projectNumber": {
+                  "description": "Parent project number for views",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "ref": {
+                  "description": "Branch, commit SHA, or file revision",
+                  "type": "string"
+                },
+                "repo": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "gh_resource_links"
     },
     {
       "capabilities": [
