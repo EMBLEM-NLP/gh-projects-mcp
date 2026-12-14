@@ -1,6 +1,6 @@
 # gh-projects-mcp
 
-**Version 1.8.0**
+**Version 1.9.0**
 
 MCP server for managing [GitHub Projects v2](https://docs.github.com/en/issues/planning-and-tracking-with-projects) —
 fields, items, views, sub-issues, and status updates — from any repo, chat, or editor that speaks MCP
@@ -14,7 +14,8 @@ into every repo.
 
 GitHub Projects has a broad GraphQL/REST API, but client/runtime ergonomics still vary. This server
 provides one stable MCP contract over local `gh` CLI auth or direct GitHub API auth and preserves
-confirmation gates and ID-resolution rules across Claude, Codex, and future remote clients.
+confirmation gates and ID-resolution rules across Claude, Codex, and remote MCP clients (hosted
+Codex, ChatGPT custom apps, etc. — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 Project view create/update/delete are now GraphQL-backed. The only view setting that still requires
 the existing logged-in Edge/CDP fallback is optional `groupBy`, because GitHub's current GraphQL
@@ -25,7 +26,9 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | Tool | What it does |
 |---|---|
 | `gh_auth_status` | Check `gh` CLI auth + `project` scope |
+| `gh_preflight` | Structured runtime capability report (transport/backend/REST/GraphQL/Projects/issue-PR/browser-ui readiness) — see [docs/CAPABILITIES.md](docs/CAPABILITIES.md) |
 | `gh_project_list` | List a user/org's projects |
+| `gh_project_snapshot` | Read board metadata, bounded fields and views, and an item page with page-local status counts in one GraphQL operation. |
 | `gh_project_view` | Full project details: title, fields, views (with layout) |
 | `gh_project_create` | Create a new project board |
 | `gh_project_edit` | Edit title/description/README/visibility, or close/reopen |
@@ -73,7 +76,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 
 - Node.js 18+
 - GitHub authentication through either direct API mode (`GH_PROJECTS_TOKEN` / `GITHUB_TOKEN`) or the local [`gh` CLI](https://cli.github.com/) backend with project scope
-- Microsoft Edge signed into github.com only when using an explicitly browser-backed capability such as view `groupBy`, `gh_project_workflow_autoadd_configure`, or UI-only Insights tooling
+- Microsoft Edge signed into github.com only when using an explicitly browser-backed capability such as view `groupBy`, `gh_project_workflow_autoadd_configure`, or UI-only Insights tooling — this is a Windows-desktop-only requirement; every other tool works the same in a container/hosted runtime with no browser at all. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the full runtime capability model, the `gh_preflight` tool, and the expected capability matrix per client.
 
 ## Install
 
@@ -92,6 +95,21 @@ Or register it as an MCP server, e.g. in Claude Code:
 ```bash
 claude mcp add --scope user gh-projects -- node /path/to/gh-projects-mcp/server.mjs
 ```
+
+### Remote HTTP transport
+
+For hosted Codex, ChatGPT custom apps, and other remote MCP clients that cannot launch a local
+subprocess, run the same server over the MCP SDK's Streamable HTTP transport instead:
+
+```bash
+node server-http.mjs
+# gh-projects-mcp HTTP transport listening on http://127.0.0.1:3000/mcp (health check: http://127.0.0.1:3000/healthz)
+```
+
+It reuses the exact same tool registrations as `server.mjs` and requires a per-request
+`Authorization: Bearer <token>` by default. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the
+deployment model (container, reverse proxy, supported clients) and
+[docs/BACKENDS.md](docs/BACKENDS.md) for the per-request identity design.
 
 ## Bundled Skill + subagent
 
@@ -117,6 +135,20 @@ cp .claude/agents/gh-project-manager.md ~/.claude/agents/
 
 Two broad GitHub Projects areas still need additional tooling: **Insights chart authoring** remains UI-driven, and project **workflow authoring beyond the covered Auto-add workflow** (for example auto-archive and other workflow types) remains UI-only apart from `deleteProjectV2Workflow`. `gh_project_workflow_autoadd_configure` covers Auto-add through the browser and verifies both repository and filter after save. View CRUD itself is API-backed; optional view `groupBy` still uses the isolated browser fallback. Iteration/sprint config and date-setting are API-backed and covered.
 
+Both remaining browser-only tools fail closed with a `capability_unavailable` error — and never import Playwright — on any runtime where the Edge/CDP fallback cannot possibly work (see [docs/CAPABILITIES.md](docs/CAPABILITIES.md)). The remote HTTP transport (`server-http.mjs`, #60) is implemented and documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); this repository does not itself provision or operate a publicly reachable deployment.
+
 ## License
 
 All rights reserved for newly covered EMBLEM-owned material. See [LICENSE](LICENSE); previous license grants are unaffected.
+
+### Project snapshot
+
+Use `gh_project_snapshot` for a quick read-only board summary. Pass the owner
+and project number; optionally pass a GitHub Projects item filter and an item
+page size of 1–50 (default 20). Keep the same owner, board, filter, and status
+field when using the returned cursor. Field and view metadata are limited to
+25 and 15 entries respectively and indicate truncation; use the existing
+dedicated tools when more detail is needed. Status counts cover only returned
+items, not the full board unless `completeForQuery` is true. Items with no
+readable single-select value are counted separately. The snapshot does not
+return issue bodies or make GitHub mutations.
