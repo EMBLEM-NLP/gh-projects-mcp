@@ -1,5 +1,5 @@
 {
-  "description": "Opt-in local navigation. Copy to Codex hooks.json only after review.",
+  "description": "Opt-in handoff to the Codex desktop browser. Copy to Codex hooks.json only after review.",
   "hooks": {
     "PostToolUse": [
       {
