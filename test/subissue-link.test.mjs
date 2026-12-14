@@ -6,7 +6,7 @@ const pair = { parentNodeId: 'P', childNodeId: 'C' };
 const apply = { ...pair, apply: true };
 const scope = { writeRepos: 'different/repo, ORG/repo' };
 const intendedParent = { id: 'P', number: 6 };
-function fixture({ parent = null, childRepo = 'R', after = intendedParent, lost = false, readError = false } = {}) {
+function fixture({ parent = null, childRepo = 'R', after = intendedParent, lost = false, readError = false, mutationError, mutationErrors } = {}) {
   const calls = [];
   let attempted = false;
   const gql = (q, ...args) => {
@@ -17,6 +17,8 @@ function fixture({ parent = null, childRepo = 'R', after = intendedParent, lost 
       assert.match(q, /replaceParent:false/);
       attempted = true;
       if (lost) throw new Error('response lost');
+      if (mutationError) throw mutationError;
+      if (mutationErrors) return { errors: mutationErrors };
       return { data: { addSubIssue: { issue: { id: 'P' }, subIssue: { id: 'C', parent: { id: 'P' } } } } };
     }
     if (attempted && readError) throw new Error('temporarily unavailable');
@@ -61,6 +63,56 @@ test('an acknowledgement without matching independent readback does not report s
     assert.throws(() => linkSubissue(gql, apply, scope), /Preview the pair/);
     assert.deepEqual(calls, ['read', 'write', 'read']);
   }
+});
+test('failed verification preserves permission, rate-limit and transport mutation errors without retrying', () => {
+  for (const message of [
+    'GraphQL errors: Resource not accessible by integration',
+    'GitHub API 429 Too Many Requests: rate limit exceeded',
+    'GitHub API transport error: response lost',
+  ]) {
+    for (const outcome of [{ after: null }, { readError: true }]) {
+      const { gql, calls } = fixture({ ...outcome, mutationError: new Error(message) });
+      assert.throws(() => linkSubissue(gql, apply, scope), (error) => {
+        assert.ok(error.message.includes(`Mutation error: ${message}`));
+        assert.match(error.message, /Preview the pair/);
+        return true;
+      });
+      assert.deepEqual(calls, ['read', 'write', 'read']);
+    }
+  }
+});
+test('returned GraphQL errors preserve their messages after failed readback without exposing metadata', () => {
+  const mutationErrors = [{ message: 'Resource not accessible by integration', extensions: { token: 'metadata-secret' } }];
+  for (const outcome of [{ after: null }, { readError: true }]) {
+    const { gql, calls } = fixture({ ...outcome, mutationErrors });
+    assert.throws(() => linkSubissue(gql, apply, scope), (error) => {
+      assert.match(error.message, /Mutation error: Resource not accessible by integration/);
+      assert.doesNotMatch(error.message, /metadata-secret/);
+      return true;
+    });
+    assert.deepEqual(calls, ['read', 'write', 'read']);
+  }
+});
+test('verified readback still succeeds when GitHub returned mutation errors', () => {
+  const { gql, calls } = fixture({ mutationErrors: [{ message: 'Mutation response was incomplete' }] });
+  const result = linkSubissue(gql, apply, scope);
+  assert.equal(result.status, 'linked');
+  assert.deepEqual(result.receipt, { relationshipVerified: true, mutationAcknowledged: false });
+  assert.deepEqual(calls, ['read', 'write', 'read']);
+});
+test('mutation diagnostics redact credentials and remain bounded', () => {
+  const secret = 'opaque-fixture-credential';
+  const mutationError = new Error(`GitHub API 403 Forbidden: ${secret}; ghp_fixturecredential; Bearer another-fixture-credential\n${'detail '.repeat(200)}`);
+  const { gql, calls } = fixture({ after: null, mutationError });
+  assert.throws(() => linkSubissue(gql, apply, { ...scope, secrets: [secret] }), (error) => {
+    assert.match(error.message, /Mutation error: GitHub API 403 Forbidden/);
+    assert.doesNotMatch(error.message, /opaque-fixture-credential|ghp_fixturecredential|another-fixture-credential/);
+    assert.match(error.message, /REDACTED/);
+    const diagnostic = error.message.split('\n').find((line) => line.startsWith('Mutation error: '));
+    assert.ok(diagnostic.length <= 'Mutation error: '.length + 512);
+    return true;
+  });
+  assert.deepEqual(calls, ['read', 'write', 'read']);
 });
 test('replay and conflicting parent never send a mutation', () => {
   for (const [id, status] of [['P', 'already_linked'], ['OTHER', 'conflict']]) {

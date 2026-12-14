@@ -292,3 +292,32 @@ test('native sub-issue preview, guarded attach and readback use the request-scop
     }
   });
 });
+
+test('native sub-issue failure preserves its cause and redacts the HTTP request credential', async () => {
+  const ops = [];
+  const token = 'opaque-request-fixture-credential';
+  const fake = {
+    token,
+    gql(query) {
+      ops.push(query.includes('mutation') ? 'mutation' : 'query');
+      if (query.includes('mutation')) throw new Error(`GitHub API 403 Forbidden: Resource not accessible by integration (${token})`);
+      return { data: {
+        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
+        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: null },
+      } };
+    },
+  };
+  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
+    const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, token);
+    try {
+      await client.connect(transport);
+      const result = await client.callTool({ name: 'gh_subissue_link', arguments: { parentNodeId: 'P', childNodeId: 'C', apply: true } });
+      assert.equal(result.isError, true);
+      assert.match(result.content[0].text, /Mutation error: GitHub API 403 Forbidden: Resource not accessible by integration/);
+      assert.doesNotMatch(result.content[0].text, /opaque-request-fixture-credential/);
+      assert.deepEqual(ops, ['query', 'mutation', 'query']);
+    } finally {
+      await client.close();
+    }
+  });
+});
