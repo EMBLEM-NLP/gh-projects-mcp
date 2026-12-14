@@ -12,6 +12,38 @@ Use the MCP server's `gh_*` tools whenever an equivalent tool exists. Do not byp
 
 The skill is generic. Never hardcode an owner, project number, project ID, field ID, option ID, item ID, repository, or branch.
 
+## Mandatory resource hyperlinks
+
+Use `gh_resource_links` when available to format verified resources and validate report Markdown.
+
+In reports, audits, recommendations, progress updates, handoffs and final answers,
+agents and subagents must use descriptive Markdown links for every reference to
+repositories, issues, sub-issues, pull requests, projects, project views, branches,
+commits, GitHub Actions runs, source files, documentation, external specifications
+and dependencies. Put each link where the reader needs it, including in tables.
+
+- Use the most specific canonical URL from verified metadata. Include the number
+  and title for issues and pull requests. Name the view and link directly to it.
+- For cross-repository links, include the target owner/repository in the label.
+  Check the target repository, resource kind and number against the URL. Confirm
+  project ownership and view numbers independently of the repository.
+- Never guess a URL or identifier. If lookup fails, write **Unresolved reference**
+  with the resource description and missing evidence. Keep the gap visible.
+- Preserve machine-readable data, code and GitHub closing keywords. Link the
+  resource in accompanying prose. Never include credentials in links.
+
+Example templates (replace all placeholders with verified values):
+
+```markdown
+Review [owner/repo#N — Issue title](https://github.com/owner/repo/issues/N).
+Open [View name](https://github.com/orgs/owner/projects/P/views/V).
+```
+
+Before publishing a generated Markdown report, run
+`npm run links:check -- report.md --repo owner/name` from the tooling checkout,
+using the actual file and repository. Correct diagnostics and review links manually
+for intent and accessibility. In chat without a shell, apply the same review by hand.
+
 ## Preflight
 
 1. Call `gh_auth_status` before a mutation-heavy workflow.
@@ -22,6 +54,10 @@ The skill is generic. Never hardcode an owner, project number, project ID, field
    - Otherwise use `gh_project_list` and `gh_project_view`.
 3. Before editing project field values, call `gh_project_field_list` and resolve current field/option IDs. Never reuse IDs from memory.
 4. For destructive operations, preserve the tool's `confirm:true` requirement. Do not manufacture confirmation on the user's behalf.
+
+## API-first execution
+
+Use MCP, the shared SDK, authenticated CLI, then documented REST or GraphQL as capabilities permit. Preserve the same approvals. Never use a fallback to evade a denial. Read back state after a session failure before considering another write. Before any browser fallback record operation, capability gap, reason and tracking URL or proposed remediation. Record verification afterward.
 
 ## Intent routing
 
@@ -84,7 +120,11 @@ For EMBLEM-NLP Project #1 specifically, issue #28 in this repository is the dogf
 - Sub-issue tools need issue GraphQL node IDs; obtain them from `gh_issue_list`.
 - `gh_project_field_option_update` replaces the option collection but now preserves existing option IDs automatically for unchanged names and unambiguous renames. Supply explicit IDs for ambiguous renames; removing options requires `allowRemove:true` and reports removed IDs/names.
 
+For complete audits use `gh_project_export`. Check `gh_project_item_scope` before field writes. Use `gh_project_access` and `gh_project_issue_fields` for organization discovery. Use `gh_project_workflow_list` and `gh_project_workflow_view` for workflow inspection. Unlinking requires confirmation.
+
 ## Views and browser capability
+
+Prefer `gh_project_view_create_ordered` for new sorted/grouped views. Existing-view sorting and hierarchy display remain unsupported by this API.
 
 Ordinary Project view CRUD is API-backed: create, rename, layout, filter, ordered visible fields, and delete do not require a browser.
 
