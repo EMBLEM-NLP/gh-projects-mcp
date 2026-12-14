@@ -6,9 +6,11 @@ MCP server for managing [GitHub Projects v2](https://docs.github.com/en/issues/p
 fields, items, views, sub-issues, and status updates — from any repo, chat, or editor that speaks MCP
 (Claude Code, Claude Desktop, VS Code Copilot, etc.).
 
-Every tool takes `owner`/`repo`/project `number` as explicit parameters. Nothing is hardcoded to one
+Project tools take `owner`/`repo`/project `number` as explicit parameters. Nothing is hardcoded to one
 project, so the same server works across all your GitHub Projects boards without copying scripts
 into every repo.
+
+[Deployment diagnostics](docs/deployment-diagnostics.md) report the running revision, tool inventory and drift against upstream main.
 
 ## Why this exists
 
