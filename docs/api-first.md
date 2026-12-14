@@ -14,3 +14,14 @@ Use the [ordered view API](ordered-views.md) for new sorted or grouped views. Ex
 2. Compare the served MCP tools/list response with the pinned contract using `node scripts/check-hosted-tools.mjs tools.json preflight.json`. Use decoded JSON from the actual client. Supply the decoded gh_preflight response with its bridge policy. Missing or extra tools, missing schema keys and blocked preview access require review.
 3. Check that omitted or false apply previews only, and true requires approval bound to the exact pair. Never add a whole dual-mode tool to a blanket write allowlist. Verify ownership, repository scope and server-side guards before enabling any writes.
 4. Use read-only project, item scope and export checks before authorizing a designated canary. Keep the last verified release available for rollback. Do not infer rollout or mutation permission from a successful list call.
+
+## Combined candidate
+
+This checkout combines [guarded native links](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/85),
+[conditional approval](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/104),
+[resource hyperlinks](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/103)
+and [project administration](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/105).
+The candidate advertises 58 tools. Check for `apply` before requesting any
+sub-issue preview. A legacy server may execute the mutation immediately.
+The 46-tool bridge observed on 2026-12-14 does not expose the new membership
+probe. Its policy, approval dispatch and service restart remain host-side work.

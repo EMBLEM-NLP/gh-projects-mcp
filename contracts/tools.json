@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 57,
+  "toolCount": 58,
   "tools": [
     {
       "capabilities": [
@@ -2312,6 +2312,95 @@
     },
     {
       "capabilities": [
+        "offline"
+      ],
+      "confirmationRequired": false,
+      "description": "Offline. Supply verified resources for canonical Markdown links, or markdown and optional repository (owner/name) to check references. Does not check destination availability.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "maxLength": 250000,
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "resources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "repo",
+                    "issue",
+                    "pr",
+                    "project",
+                    "view",
+                    "branch",
+                    "commit",
+                    "run",
+                    "file",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                "number": {
+                  "description": "Resource number or run ID. For a view use its view number.",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "ownerType": {
+                  "description": "Required for projects and views",
+                  "enum": [
+                    "org",
+                    "user"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "projectNumber": {
+                  "description": "Parent project number for views",
+                  "exclusiveMinimum": 0,
+                  "type": "integer"
+                },
+                "ref": {
+                  "description": "Branch, commit SHA, or file revision",
+                  "type": "string"
+                },
+                "repo": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "gh_resource_links"
+    },
+    {
+      "capabilities": [
         "github"
       ],
       "confirmationRequired": false,
@@ -2468,19 +2557,37 @@
       "capabilities": [
         "github"
       ],
-      "confirmationRequired": false,
-      "description": "Link an issue as a sub-issue of a parent (epic) issue. Both IDs must be GraphQL node IDs (not issue numbers) — get them from the `id` field returned by gh_issue_list.",
+      "conditionalApproval": {
+        "bind": [
+          "parentNodeId",
+          "childNodeId"
+        ],
+        "default": false,
+        "equals": true,
+        "otherwise": "readOnly",
+        "parameter": "apply"
+      },
+      "confirmationRequired": true,
+      "description": "Preview native sub-issue linking for two issue node IDs in the same repository. Only set apply=true with user approval for this exact pair. Never moves a child from another parent. Get node IDs from gh_issue_list.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "apply": {
+            "description": "Default false: read-only preview. True: attach only if the child has no parent.",
+            "type": "boolean"
+          },
           "childNodeId": {
-            "description": "Child issue GraphQL node ID to attach as a sub-issue",
+            "description": "Child issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           },
           "parentNodeId": {
-            "description": "Parent (epic) issue GraphQL node ID",
+            "description": "Parent issue GraphQL node ID",
+            "maxLength": 256,
+            "minLength": 1,
             "type": "string"
           }
         },
