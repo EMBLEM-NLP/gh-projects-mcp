@@ -45,11 +45,13 @@ test('Codex MCP explicitly permits both backend selection and GitHub credential 
   const vars = new Set(mcp.mcpServers['gh-projects'].env_vars ?? []);
   for (const name of [
     'GH_PROJECTS_BACKEND',
+    'GH_PROJECTS_LIST_BACKEND',
     'GH_PROJECTS_TOKEN',
     'GITHUB_TOKEN',
     'GH_PROJECTS_API_URL',
     'GH_PROJECTS_GRAPHQL_URL',
     'GH_PROJECTS_DISABLE_BROWSER_UI',
+    'NODE_USE_ENV_PROXY',
   ]) {
     assert.ok(vars.has(name), `missing ${name} from Codex MCP env_vars`);
   }
