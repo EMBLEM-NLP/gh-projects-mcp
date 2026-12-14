@@ -45,7 +45,7 @@ The skill is generic. Never hardcode an owner, project number, project ID, field
 | Reorder item | `gh_project_item_move` |
 | List/create/edit/delete project views | `gh_project_views_list`, `gh_project_view_create`, `gh_project_view_edit`, `gh_project_view_delete` |
 | Configure auto-add workflow | `gh_project_workflow_autoadd_configure` — browser-only; omitting `filter` clears any existing filter |
-| Create/list/edit/close repo issues | `gh_issue_create`, `gh_issue_list`, `gh_issue_edit`, `gh_issue_close` — close is confirm-gated |
+| Create/list/inspect/edit/close repo issues | `gh_issue_create`, `gh_issue_list`, `gh_issue_inspect`, `gh_issue_edit`, `gh_issue_close` — close is confirm-gated |
 | Ensure repo label | `gh_label_ensure` |
 | Open/list/merge PRs | `gh_pr_create`, `gh_pr_list`, `gh_pr_merge` — merge confirm-gated |
 | Link/unlink/reorder sub-issues | `gh_subissue_link`, `gh_subissue_unlink`, `gh_subissue_reprioritize` |
@@ -80,6 +80,7 @@ For EMBLEM-NLP Project #1 specifically, issue #28 in this repository is the dogf
 - Project IDs, item IDs, field IDs, option IDs, and iteration IDs are opaque GitHub node IDs. Resolve them fresh.
 - Built-in Projects fields cannot be recreated as custom fields. Call `gh_project_field_list` first.
 - `gh_project_item_edit` needs the project node ID, item ID, and field ID. Single-select/iteration values use option/iteration IDs; MULTI_SELECT uses an array of option IDs, never display labels.
+- Inspect before editing. Check `unavailable` and connection pageInfo. Add or remove logins with `assignees` or `removeAssignees`. Pass a milestone number via `milestoneNumber` and native type name via `issueType`. Explicit null clears either scalar. Re-inspect after any partial failure.
 - Sub-issue tools need issue GraphQL node IDs; obtain them from `gh_issue_list`.
 - `gh_project_field_option_update` replaces the option collection but now preserves existing option IDs automatically for unchanged names and unambiguous renames. Supply explicit IDs for ambiguous renames; removing options requires `allowRemove:true` and reports removed IDs/names.
 

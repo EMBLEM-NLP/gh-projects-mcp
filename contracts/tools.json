@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
-  "toolCount": 46,
+  "toolCount": 47,
   "tools": [
     {
       "capabilities": [
@@ -40,6 +40,7 @@
           },
           "owner": {
             "description": "Repository owner login",
+            "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string"
           },
           "reason": {
@@ -52,6 +53,7 @@
           },
           "repo": {
             "description": "Repository name without owner",
+            "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$",
             "type": "string"
           }
         },
@@ -118,12 +120,22 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Edit a repository issue and verify final state. Title/body/labels are non-destructive; closing through state=closed requires confirm:true. Pull-request numbers are refused.",
+      "description": "Edit a repository issue and verify final state. Edit labels, assignees, milestone and issue type. Omitted fields are preserved. Closing through state=closed requires confirm:true. Pull-request numbers are refused.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "assignees": {
+            "description": "GitHub logins to add without replacing unrelated assignees",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
           "body": {
             "description": "New issue body",
             "type": "string"
@@ -140,12 +152,36 @@
             "description": "Required when state=closed",
             "type": "boolean"
           },
+          "issueType": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Organization issue type name, or null to clear"
+          },
           "labels": {
             "description": "Labels to add without removing unrelated labels",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "milestoneNumber": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Repository milestone number, or null to clear"
           },
           "number": {
             "description": "Issue number",
@@ -154,7 +190,18 @@
           },
           "owner": {
             "description": "Repository owner login",
+            "pattern": "^[A-Za-z0-9_-]+$",
             "type": "string"
+          },
+          "removeAssignees": {
+            "description": "GitHub logins to unassign",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
           },
           "removeLabels": {
             "description": "Labels to remove",
@@ -165,6 +212,7 @@
           },
           "repo": {
             "description": "Repository name without owner",
+            "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$",
             "type": "string"
           },
           "state": {
@@ -188,6 +236,39 @@
         "type": "object"
       },
       "name": "gh_issue_edit"
+    },
+    {
+      "capabilities": [
+        "github"
+      ],
+      "confirmationRequired": false,
+      "description": "Read issue metadata, REST stateReason, parent, progress and first 100 sub-issues and dependencies per connection. Check pageInfo.hasNextPage for truncation. Missing fields are listed in unavailable. Pull requests are refused.",
+      "destructive": false,
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "repo": {
+            "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "repo",
+          "number"
+        ],
+        "type": "object"
+      },
+      "name": "gh_issue_inspect"
     },
     {
       "capabilities": [
