@@ -22,7 +22,8 @@
     "links:ci": "node scripts/resource-links.mjs tracked --repo EMBLEM-NLP/gh-projects-mcp",
     "links:format": "node scripts/resource-links.mjs format",
     "commercial:preview": "node scripts/preview-commercial.mjs",
-    "commercial:browser": "node scripts/check-commercial-browser.mjs"
+    "commercial:browser": "node scripts/check-commercial-browser.mjs",
+    "commercial:ledger:test": "node --test test-hosted/usage-ledger.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
