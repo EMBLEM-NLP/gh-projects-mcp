@@ -45,6 +45,8 @@ loopback-only, so it is never accidentally exposed without a reverse proxy in fr
 | `GH_PROJECTS_HTTP_PORT` (or `PORT`) | `3000` | TCP port to listen on. |
 | `GH_PROJECTS_HTTP_HOST` | `127.0.0.1` | Bind address. Only change this once a reverse proxy/load balancer is the actual public-facing listener — see below. |
 | `GH_PROJECTS_HTTP_PATH` | `/mcp` | The MCP endpoint path. `GET /healthz` is always available alongside it, unauthenticated. |
+| `GH_PROJECTS_HTTP_ALLOWED_ORIGINS` | empty | Comma-separated exact HTTP(S) origins. MCP requests with an Origin header are denied unless explicitly listed; clients without Origin are unaffected. This is not CORS configuration. |
+| `GH_PROJECTS_HTTP_MAX_BODY_BYTES` | `1048576` | Max actual JSON request bytes, including chunked bodies. Positive integer up to 16 MiB. |
 | `GH_PROJECTS_HTTP_REQUIRE_AUTH` | unset (auth required) | Set to `false` or `0` to disable the per-request bearer-token requirement — a documented, single-tenant-only escape hatch. See `docs/BACKENDS.md`. Never set this on a deployment reachable by more than one trusted caller. |
 | `GH_PROJECTS_API_URL` / `GH_PROJECTS_GRAPHQL_URL` | github.com | Same GitHub Enterprise Server endpoint overrides the stdio path already supports (`docs/BACKENDS.md`), applied to every per-request backend. |
 | `GH_PROJECTS_TOKEN` / `GITHUB_TOKEN` | unset | Only consulted when `GH_PROJECTS_HTTP_REQUIRE_AUTH=false` (the single-tenant escape hatch) — otherwise every request supplies its own token and these are unused by the HTTP transport. |
@@ -185,3 +187,20 @@ the native link only, not board membership, milestone, or external audit logs.
 When verification fails, the error retains a bounded, credential-redacted
 mutation diagnostic so permission, rate-limit and transport failures remain
 actionable. A verified relationship still succeeds if the mutation response was lost.
+
+### Hosted ingress guardrails
+
+MCP POST ingress rejects malformed or duplicate bearer headers, including in
+the explicitly single-tenant `requireAuth=false` mode; only a truly absent
+header can use that documented fallback. Origins present on MCP requests must
+match the exact configured allowlist. The 1 MiB default request cap is checked
+against both declared and actual bytes; oversized requests receive 413 and the
+connection closes. Content must be JSON, with valid UTF-8 and JSON parsing before
+backend allocation. The server sets 10-second header and 30-second request-body
+timeouts. `auth_context_selected` indicates bearer presence, not validated
+GitHub identity; no raw request path/query, incoming credential or backend
+exception message is logged or echoed by HTTP ingress. These changes do not
+replace the reverse proxy, TLS, rate limiting, delegated identity, end-to-end
+tool-response redaction review or other production requirements. Before a
+connector rollout verify its Origin behavior and request sizes explicitly; do
+not broaden the allowlist indiscriminately.
