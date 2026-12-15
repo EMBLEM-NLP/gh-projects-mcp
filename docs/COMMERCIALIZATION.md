@@ -137,3 +137,37 @@ unavailable on unsupported runtimes.
 Benchmark GitHub REST/GraphQL limits, tool latency, infrastructure cost,
 paid conversion, retention and support load before fixing public prices.
 The pricing catalog is a versioned proposal, not a billing ledger or a license.
+
+### Durable metering reference (optional hosted module)
+
+[`commercial/usage-ledger.mjs`](../commercial/usage-ledger.mjs) is a single-host
+SQLite reservation/settlement implementation requiring Node 24+. It is not
+imported by either MCP entry point, so the existing Node 18+ floor for local
+and remote MCP remains unchanged. The dedicated ledger CI job uses Node 24.
+Run `npm run commercial:ledger:test` on Node 24 to test the module.
+
+An authenticated **internal service** must resolve the workspace and billing
+month, independently authorize the exact operation, compute its canonical
+SHA-256 operation digest without storing its arguments, select an estimate and
+reserve credits before execution. The ledger does not authenticate arbitrary
+workspace IDs; never expose its methods directly to untrusted callers.
+
+- Configure an immutable plan snapshot and bounded credit budget for each UTC
+  billing month. Above-allowance budgets require an explicit paid overage opt-in.
+- Reserve transactionally; committed plus reserved usage cannot exceed budget.
+  In-flight limits are workspace-wide, including reservations from prior months.
+- A replay returns the existing receipt and **never** admits another execution.
+  A reused key with a different month, digest or reservation amount is rejected.
+- Commit measured credits up to the reservation, or release only when no billable
+  operation is established. Conflicting terminal settlements fail closed.
+- Unknown outcomes stay reserved across process restart. Reconcile explicitly
+  before release; never auto-retry an ambiguous write or claim its success.
+
+The database must reside in a dedicated, permission-restricted local directory;
+include SQLite WAL/SHM files in the operational security and backup design. Do
+not use a shared network filesystem or assume distributed replicas are safe.
+This is a reference internal ledger, not production billing: no OAuth, checkout,
+webhooks, pricing-to-operation schedule, invoice generation, public endpoints,
+retention policy, expiry/override workflow, distributed quota service or actual
+customer billing is enabled. Production integration remains gated on identity,
+provider reconciliation, measured per-operation costs, monitoring and recovery.
