@@ -226,3 +226,14 @@ and checks linked identities against destinations. Use absolute HTTPS links in
 reports. Review ordinary names, titles, permissions and destination availability
 separately. This hook cannot intercept arbitrary chat messages. Each client must
 load the policy or explicitly call the checker. See the [workstream report](reports/resource-hyperlinking.md).
+
+## Commercial pilot and programmatic client
+
+See the [commercialization plan](docs/COMMERCIALIZATION.md) for proposed hosted
+pricing, revenue scenarios, distribution and production acceptance gates. The
+MIT-licensed self-hosted tools remain free from EMBLEM subscription charges.
+Use `npm run commercial:preview` for the offline pricing preview and
+`node scripts/projects.mjs --help` for the SDK-backed CLI. These do not create
+subscriptions, bill customers or change authorization. The new client checks
+the full live contract before execution and requires exact-call approval for
+non-read actions, independently of the existing server's confirmation gates.
