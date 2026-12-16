@@ -1406,23 +1406,47 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "List items (issues, PRs, draft issues) on a project board, with their current field values.",
+      "description": "List project items. Default returns the legacy array plus structured counts. Supply pageSize, cursor or archive for a GraphQL object with items, totalCount, hasNextPage and nextCursor. Check each fieldValuesPage separately.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "additionalProperties": false,
         "properties": {
+          "archive": {
+            "description": "Use page mode with the selected archive scope (default active).",
+            "enum": [
+              "active",
+              "archived",
+              "all"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Previous nextCursor. Reuse the same project, query and archive scope.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
           "limit": {
-            "description": "Max items to return (default 200)",
-            "type": "number"
+            "description": "Max rows in the legacy array (default 200). Omit in page mode.",
+            "exclusiveMinimum": 0,
+            "type": "integer"
           },
           "number": {
             "description": "Project number",
-            "type": "number"
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647,
+            "type": "integer"
           },
           "owner": {
             "description": "Project owner login",
             "type": "string"
+          },
+          "pageSize": {
+            "description": "Use page mode (default page size 100).",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
           },
           "query": {
             "description": "Projects filter syntax, e.g. \"assignee:octocat -status:Done\"",
@@ -1778,7 +1802,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Get full details of one GitHub Project: title, description, visibility, item count, fields, and views (including view layout/createdAt, which the plain gh CLI does not surface).",
+      "description": "Get project metadata and views. Check viewsComplete before relying on view membership. On enrichment failure, views contains any known primary rows or null.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2156,7 +2180,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "List a project's views with stable node IDs, layout, filter, ordered visible fields, and current group-by configuration.",
+      "description": "List all project views with IDs, layout, filter, visible fields and grouping. Checks page totals and returns an error if enumeration fails.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",

@@ -120,7 +120,9 @@ For EMBLEM-NLP Project #1 specifically, issue #28 in this repository is the dogf
 - Sub-issue tools need issue GraphQL node IDs; obtain them from `gh_issue_list`.
 - `gh_project_field_option_update` replaces the option collection but now preserves existing option IDs automatically for unchanged names and unambiguous renames. Supply explicit IDs for ambiguous renames; removing options requires `allowRemove:true` and reports removed IDs/names.
 
-For complete audits use `gh_project_export`. Check `gh_project_item_scope` before field writes. Use `gh_project_access` and `gh_project_issue_fields` for organization discovery. Use `gh_project_workflow_list` and `gh_project_workflow_view` for workflow inspection. Unlinking requires confirmation.
+For item audits use `gh_project_item_list` with `pageSize` and an explicit `archive` scope. Keep the project and filter fixed, follow `nextCursor` while `hasNextPage`, and reconcile unique item IDs against `totalCount`. Check each `fieldValuesPage` separately. The default array is limited to 200 items. Treat `viewsComplete:false` as a partial read and retry with `gh_project_views_list` before acting on missing views.
+
+For a paged export of selected metadata use `gh_project_export`. Check `gh_project_item_scope` before field writes. Use `gh_project_access` and `gh_project_issue_fields` for organization discovery. Use `gh_project_workflow_list` and `gh_project_workflow_view` for workflow inspection. Unlinking requires confirmation.
 
 ## Views and browser capability
 

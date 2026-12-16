@@ -33,8 +33,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
+    "@octokit/graphql-schema": "16.0.0",
     "eslint": "^9.13.0",
-    "globals": "^15.11.0"
+    "globals": "^15.11.0",
+    "graphql": "16.15.0"
   },
   "engines": {
     "node": ">=18"
