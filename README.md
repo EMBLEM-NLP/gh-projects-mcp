@@ -23,6 +23,32 @@ Project view create/update/delete are now GraphQL-backed. The only view setting 
 the existing logged-in Edge/CDP fallback is optional `groupBy`, because GitHub's current GraphQL
 view mutation input exposes name/layout/filter/ordered visible fields but not group-by fields.
 
+## Upstream APIs, dependencies and attribution
+
+This project uses GitHub's hosted APIs via either the authenticated GitHub CLI or a direct API backend. See [backend implementation](lib/github-backend.mjs), [backend modes](docs/BACKENDS.md), and [runtime capabilities](docs/CAPABILITIES.md).
+
+| Upstream API or protocol | Authoritative documentation / source | Role |
+| --- | --- | --- |
+| GitHub REST API | [Documentation](https://docs.github.com/en/rest) · [OpenAPI description](https://github.com/github/rest-api-description) | Repository, issue, pull request and other supported REST operations |
+| GitHub GraphQL API | [Documentation](https://docs.github.com/en/graphql) · [Projects v2 API guide](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-api-to-manage-projects) | Project boards, fields, items, and supported mutations |
+| GitHub CLI | [Documentation](https://cli.github.com/) · [Source](https://github.com/cli/cli) | Optional local authenticated backend |
+| Model Context Protocol | [Specification](https://modelcontextprotocol.io/) · [TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) | Shared MCP client/server protocol, stdio and Streamable HTTP |
+| Chrome DevTools Protocol | [Documentation](https://chromedevtools.github.io/devtools-protocol/) · [Source](https://github.com/ChromeDevTools/devtools-protocol) | Existing Windows Edge browser fallback for selected UI-only capabilities |
+
+Declared direct dependencies and relevant development dependencies (ranges below are from [package.json](package.json), not a claim about the installed version):
+
+| Package | Declared version | Upstream source and role |
+| --- | --- | --- |
+| `@modelcontextprotocol/sdk` | `^1.29.0` | [TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk): runtime MCP implementation |
+| `playwright` | `^1.59.1` | [Playwright](https://github.com/microsoft/playwright): isolated browser automation |
+| `zod` | `^3.24.0` | [Zod](https://github.com/colinhacks/zod): runtime input validation |
+| `commonmark` | `0.31.2` | [commonmark.js](https://github.com/commonmark/commonmark.js): Markdown parsing and hyperlink validation |
+| `@octokit/graphql-schema` (development) | `16.0.0` | [GraphQL schema](https://github.com/octokit/graphql-schema): schema validation |
+| `graphql` (development) | `16.15.0` | [graphql-js](https://github.com/graphql/graphql-js): GraphQL parsing and validation |
+| `eslint`, `@eslint/js`, `globals` (development) | See manifest | [ESLint](https://github.com/eslint/eslint) · [globals](https://github.com/sindresorhus/globals): lint tooling |
+
+The [official GitHub MCP server](https://github.com/github/github-mcp-server) is a complementary upstream ecosystem project, not a direct dependency. GitHub API descriptions and CDP documentation are references, not additional installed packages. Browser-only capabilities remain subject to runtime preflight and authorization. For exact resolved dependency versions consult [package-lock.json](package-lock.json); upstream links are not a substitute for a dependency-license or security audit.
+
 ## Tools
 
 | Tool | What it does |
