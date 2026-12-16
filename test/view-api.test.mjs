@@ -26,7 +26,7 @@ function projectResponse(views = []) {
         projectV2: {
           id: 'P1',
           url: 'https://github.com/orgs/EMBLEM-NLP/projects/1',
-          views: { nodes: views },
+          views: { nodes: views, totalCount: views.length, pageInfo: { hasNextPage: false } },
         },
       },
     },
