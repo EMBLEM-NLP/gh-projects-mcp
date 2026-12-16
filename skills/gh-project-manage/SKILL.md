@@ -59,6 +59,12 @@ for intent and accessibility. In chat without a shell, apply the same review by 
 
 Use MCP, the shared SDK, authenticated CLI, then documented REST or GraphQL as capabilities permit. Preserve the same approvals. Never use a fallback to evade a denial. Read back state after a session failure before considering another write. Before any browser fallback record operation, capability gap, reason and tracking URL or proposed remediation. Record verification afterward.
 
+## Four-surface acceptance and approval
+
+For ChatGPT, Codex, Codex Cloud and Dot, independently collect the actual complete tools/list schemas, live preflight, and runtime revision. A listed operation is not necessarily allowed. Compare with the pinned contract and the bridge's reported policy; use the SDK's `verifySurface` or the CLI's `verify-surface` (JSON from stdin). Do not reconstruct a client receipt from the source manifest. A passing static check is not proof of a live write.
+
+The [candidate approval profile](../../docs/surface-parity.md) adds five routine project operations and a separately scoped native sub-issue preview/apply. Until the relay is integrated and independently verified, honor the deployed policy; do not bypass a denial through another client or browser. Require trusted target resolution and exact action-time approval, keep destructive, access-changing and browser-backed operations locked, and record the actual readback. Client-side flags do not authorize server-side access.
+
 ## Intent routing
 
 | Intent | MCP tools |
