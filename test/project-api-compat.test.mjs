@@ -153,8 +153,9 @@ test('item list forwards Projects query and normalizes fieldValues nodes', () =>
     data: {
       organization: {
         projectV2: {
+          id: 'P1',
           items: {
-            nodes: [{ id: 'ITEM1', type: 'ISSUE', isArchived: false, fieldValues: { nodes: [{ __typename: 'ProjectV2ItemFieldTextValue', text: 'x' }] } }],
+            nodes: [{ id: 'ITEM1', type: 'ISSUE', isArchived: false, fieldValues: { totalCount: 1, pageInfo: { hasNextPage: false }, nodes: [{ __typename: 'ProjectV2ItemFieldTextValue', text: 'x' }] } }],
             pageInfo: { hasNextPage: false, endCursor: null },
             totalCount: 1,
           },
@@ -165,5 +166,5 @@ test('item list forwards Projects query and normalizes fieldValues nodes', () =>
   const compat = new ProjectApiCompat(backend);
   const out = JSON.parse(compat.handle(['project', 'item-list', '1', '--owner', 'o', '--limit', '50', '--query', 'status:Todo', '--format', 'json']).stdout);
   assert.equal(out.items[0].fieldValues[0].text, 'x');
-  assert.equal(backend.calls[0].variables.query, 'status:Todo');
+  assert.equal(backend.calls[0].variables.filter, 'status:Todo');
 });
