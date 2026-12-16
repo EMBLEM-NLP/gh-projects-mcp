@@ -36,10 +36,11 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_edit` | Edit title/description/README/visibility, or close/reopen |
 | `gh_project_delete` | Delete a project (confirm-gated) |
 | `gh_project_copy` | Copy a project to a new one |
-| `gh_project_unlink` | Unlink a project from a repo/team |
+| `gh_project_unlink` | Confirm, unlink one repository or team, and verify the link is gone |
 | `gh_project_mark_template` | Mark/unmark an org project as a template |
-| `gh_project_link` | Link a project to a repo |
-| `gh_project_field_list` | List fields + option IDs |
+| `gh_project_link` | Link a repository or team and verify the association. Team links can grant read access. |
+| `gh_project_access` | Inspect project visibility, current viewer update rights and links |
+| `gh_project_field_list` | List fields with option IDs and source issue-field IDs where available |
 | `gh_project_field_create` | Create TEXT/NUMBER/DATE/SINGLE_SELECT/MULTI_SELECT/ITERATION fields |
 | `gh_project_field_option_update` | Safely update SINGLE_SELECT/MULTI_SELECT options with ID preservation |
 | `gh_project_iteration_configure` | Configure an ITERATION (sprint) field's iterations |
