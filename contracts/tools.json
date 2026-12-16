@@ -534,7 +534,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Inspect visibility, viewer update rights and linked teams. Direct collaborator roles unavailable.",
+      "description": "Inspect project visibility, current viewer update rights and links. Direct collaborator roles and organization base role are unavailable.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -562,7 +562,7 @@
         "github"
       ],
       "confirmationRequired": true,
-      "description": "Update one organization project role. Confirm exact actor and role. NONE removes direct access.",
+      "description": "Request a direct role for one organization project actor. Confirm the exact actor and role. NONE removes the direct grant. Read access settings to verify.",
       "destructive": true,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1112,7 +1112,7 @@
         "github"
       ],
       "confirmationRequired": true,
-      "description": "Attach or detach a reusable issue field. Detach requires both source and project field IDs.",
+      "description": "Attach or detach one reusable issue field and verify its project wrapper. Detach requires the source and wrapper IDs.",
       "destructive": true,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1162,7 +1162,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "List organization issue fields and their project attachments with distinct IDs.",
+      "description": "List organization issue fields and project attachments with distinct IDs.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1601,7 +1601,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Link or unlink exactly one owner/repo or org/team-slug. Linking is separate from access grants.",
+      "description": "Link one repository or team and verify the association. Adding the project to a team can grant team members read access.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1761,7 +1761,7 @@
         "github"
       ],
       "confirmationRequired": true,
-      "description": "Link or unlink exactly one owner/repo or org/team-slug. Linking is separate from access grants.",
+      "description": "Unlink one repository or team and verify the association is removed. Confirm the exact target and check affected team access.",
       "destructive": true,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
