@@ -31,7 +31,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_preflight` | Structured runtime capability report (transport/backend/REST/GraphQL/Projects/issue-PR/browser-ui readiness) — see [docs/CAPABILITIES.md](docs/CAPABILITIES.md) |
 | `gh_project_list` | List a user/org's projects |
 | `gh_project_snapshot` | Read board metadata, bounded fields and views, and an item page with page-local status counts in one GraphQL operation. |
-| `gh_project_view` | Full project details: title, fields, views (with layout) |
+| `gh_project_view` | Read project details and check `viewsComplete` before relying on the view list |
 | `gh_project_create` | Create a new project board |
 | `gh_project_edit` | Edit title/description/README/visibility, or close/reopen |
 | `gh_project_delete` | Delete a project (confirm-gated) |
@@ -44,7 +44,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_field_option_update` | Safely update SINGLE_SELECT/MULTI_SELECT options with ID preservation |
 | `gh_project_iteration_configure` | Configure an ITERATION (sprint) field's iterations |
 | `gh_project_field_delete` | Delete a custom field (confirm-gated) |
-| `gh_project_item_list` | List items on a board |
+| `gh_project_item_list` | Read active, archived or all items with [pagination and field counts](docs/project-operations.md#item-and-view-reads) |
 | `gh_project_item_add` | Add an issue/PR to a board |
 | `gh_project_item_create` | Create a draft-issue item directly on a board |
 | `gh_project_draft_edit` | Edit a draft item's title/body |
@@ -53,7 +53,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_item_archive` | Archive/unarchive an item |
 | `gh_project_item_delete` | Remove an item from the board (confirm-gated) |
 | `gh_project_item_move` | Reorder an item's board position |
-| `gh_project_views_list` | List views with IDs/filter/layout/visible/grouping configuration |
+| `gh_project_views_list` | Enumerate views across pages with IDs, filters, layout and configuration bounds |
 | `gh_project_view_create` | Declaratively create/reconcile views (GraphQL; optional groupBy UI fallback) |
 | `gh_project_view_edit` | Edit one view (GraphQL; optional groupBy UI fallback) |
 | `gh_project_view_delete` | Delete a view via GraphQL (confirm-gated) |
