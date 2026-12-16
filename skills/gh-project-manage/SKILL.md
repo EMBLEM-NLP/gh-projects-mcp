@@ -66,7 +66,8 @@ Use MCP, the shared SDK, authenticated CLI, then documented REST or GraphQL as c
 | List projects | `gh_project_list` |
 | Inspect a project | `gh_project_view`, `gh_project_field_list`, `gh_project_item_list`, `gh_project_views_list` |
 | Create/edit/copy project | `gh_project_create`, `gh_project_edit`, `gh_project_copy` |
-| Link/unlink repository or team | `gh_project_link`, `gh_project_unlink` |
+| Inspect access and links | `gh_project_access` checks current viewer rights and associations. Use project settings for direct collaborator roles. |
+| Link/unlink repository or team | `gh_project_link`, `gh_project_unlink`. Team links can grant read access. Check effective permissions separately. |
 | Mark/unmark template | `gh_project_mark_template` |
 | Delete project | `gh_project_delete` — confirm-gated |
 | Create/list/delete fields | `gh_project_field_create`, `gh_project_field_list`, `gh_project_field_delete` |
