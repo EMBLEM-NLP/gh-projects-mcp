@@ -46,10 +46,26 @@ allows up to 100 items per request.
   Restart if they change, a cursor or item ID repeats, or the final unique ID
   count differs from `totalCount`. Separate requests do not share an atomic snapshot.
 - Each row has a separate `fieldValuesPage` for up to 100 values. Its cursor
-  belongs to the item's field values and cannot continue the item list. This
-  tool reports that bound and does not fetch later field pages. Completeness
-  describes connection rows only. Some field types return only a type name.
-  Inaccessible issue or pull request content can be null.
+  belongs to the item's field values and cannot continue the item list.
+  Use the row's item node ID and `fieldValuesPage.continuation` in a separate
+  call to `gh_project_item_list` to continue its field values:
+
+  ```json
+  {"owner":"Example","number":1,"itemId":"PROJECT_ITEM_NODE_ID","fieldValuesContinuation":"TOKEN_FROM_FIELD_VALUES_PAGE"}
+  ```
+
+  Omit the continuation for a fresh first field page. Set
+  `fieldValuesPageSize` from 1 to 100 independently of the item list page size.
+  This mode accepts active or archived items but requires actual Project
+  membership. It refuses invalid, stale, and cross-item continuations, and
+  cannot be combined with item list controls. It returns only the field values,
+  their page metadata, and the Project/item identities and update timestamps.
+  Keep the same item ID, follow each `continuation`, and compare
+  `seenCount` with `totalCount` on exhaustion. A suffix does not have
+  `complete:true`. Unavailable or inconsistent data is an error rather
+  than an empty page. Completeness describes connection rows only; some field
+  types return only a type name. Inaccessible issue or pull request content
+  can be null. These reads are not an atomic snapshot.
 - The legacy call with only owner, number and optional `limit` and `query` keeps
   the original array in the first text block. Its default maximum is 200 active
   items. `structuredContent` includes the rows and counts. An incomplete list adds
