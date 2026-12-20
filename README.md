@@ -159,9 +159,21 @@ Both remaining browser-only tools fail closed with a `capability_unavailable` er
 Native dependency **writes** are not exposed. Sub-issue links are a separate
 relationship. Direct collaborator-role readback remains unverified.
 
-[Cloudflare Code Mode](https://github.com/EMBLEM-NLP/gh-projects-mcp/issues/81)
-is an optional read-only experiment. Local synthetic acceptance does not prove
-hosted deployment or registration in any client.
+### Cloudflare Code Mode pilot
+
+[Issue #81: Cloudflare Code Mode: pilot a read-only Projects interface](https://github.com/EMBLEM-NLP/gh-projects-mcp/issues/81)
+tracks an optional, synthetic-only pilot. The 61-tool source contract is not
+a promise that all 61 operations can execute through Code Mode.
+
+| Tier | Count | Pilot status |
+| --- | ---: | --- |
+| Read-only | 21 | All 21 passed in the local synthetic fixture. Regular ChatGPT passed one synthetic Project snapshot; Dot passed synthetic snapshot, field-list, and view-list calls. Full per-client coverage and Codex verification remain open. |
+| Approval-gated writes | 7 | Not callable in the read-only canary. Planned: verify approval behavior and fixture-only mutations in a separate disposable test environment. |
+| Locked | 33 | Not callable in the canary. Representative denial cases passed locally; exhaustive per-operation denial coverage is planned. |
+
+These are synthetic results, not live GitHub access, a hosted Worker deployment,
+or production client parity. The direct connector remains the supported path for
+production work; the pilot does not expand its permissions.
 
 ## License
 
