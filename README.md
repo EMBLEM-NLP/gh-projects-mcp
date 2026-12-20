@@ -25,6 +25,8 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 
 ## Tools
 
+The source [tool contract](contracts/tools.json) declares **61 tools**. Deployed clients may expose a different revision or narrower permissions. Verify the running revision and tool inventory before using a capability.
+
 | Tool | What it does |
 |---|---|
 | `gh_auth_status` | Check `gh` CLI auth + `project` scope |
@@ -45,7 +47,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_field_option_update` | Safely update SINGLE_SELECT/MULTI_SELECT options with ID preservation |
 | `gh_project_iteration_configure` | Configure an ITERATION (sprint) field's iterations |
 | `gh_project_field_delete` | Delete a custom field (confirm-gated) |
-| `gh_project_item_list` | Read active, archived or all items with [pagination and field counts](docs/project-operations.md#item-and-view-reads) |
+| `gh_project_item_list` | Read active, archived or all items and continue one item’s [field-value pages](docs/project-operations.md#item-and-view-reads) |
 | `gh_project_item_add` | Add an issue/PR to a board |
 | `gh_project_item_create` | Create a draft-issue item directly on a board |
 | `gh_project_draft_edit` | Edit a draft item's title/body |
@@ -61,7 +63,7 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_project_workflow_autoadd_configure` | Configure UI-only Auto-add workflow; omitted filter explicitly clears the saved filter and repo+filter are re-verified |
 | `gh_issue_create` | Create an issue |
 | `gh_issue_list` | List issues (includes GraphQL node `id`) |
-| `gh_issue_inspect` | Read native metadata, REST closure reason, hierarchy and dependencies. See the [offline metadata audit](docs/issue-metadata-audit.md) |
+| `gh_issue_inspect` | Read metadata, closure reason, hierarchy and both native blocker directions; check explicit partial/unavailable status |
 | `gh_issue_edit` | Edit title, body, labels, assignees, milestone, issue type or state. Closing requires confirmation. |
 | `gh_issue_close` | Close an issue with completed/not-planned reason (confirm-gated) |
 | `gh_pr_create` | Open a pull request |
@@ -75,6 +77,19 @@ view mutation input exposes name/layout/filter/ordered visible fields but not gr
 | `gh_status_update_edit` | Edit a status update |
 | `gh_status_update_delete` | Delete a status update (confirm-gated) |
 | `gh_status_update_create` | Post a project status update |
+| `gh_deployment_drift` | Compare the running revision with EMBLEM-NLP/gh-projects-mcp main via a read-only GitHub request. Different does not imply behind. |
+| `gh_project_collaborator_set` | Request a direct role for one organization project actor. Confirm the exact actor and role. NONE removes the direct grant. Read access settings to verify. |
+| `gh_project_export` | Read all pages of project field definitions, views, status updates and items with status, parent and progress. JSON or CSV. Fails on pagination gaps. Excludes private content unavailable to the viewer. |
+| `gh_project_issue_field_set` | Attach or detach one reusable issue field and verify its project wrapper. Detach requires the source and wrapper IDs. |
+| `gh_project_issue_fields` | List organization issue fields and project attachments with distinct IDs. |
+| `gh_project_item_scope` | Read-only. Verify the board owner and both item and field memberships before editing. |
+| `gh_project_view_create_ordered` | Create one new sorted or grouped Project view via REST and verify via GraphQL. Requires field node IDs from this project. Cannot change an existing view or toggle hierarchy. |
+| `gh_project_workflow_delete` | Delete the exact project workflow after checking its project, number and node ID. Requires confirm:true. |
+| `gh_project_workflow_list` | Read one page of GitHub Projects workflows (up to 100). Follow nextCursor while hasNextPage. |
+| `gh_project_workflow_view` | Read a GitHub Projects workflow by its project ID and workflow number. |
+| `gh_resource_links` | Offline. Supply verified resources for canonical Markdown links, or markdown and optional repository (owner/name) to check references. Does not check destination availability. |
+| `gh_runtime_version` | Report startup revision, server version, transport and optional build and deployment timestamps. Null means unavailable. |
+| `gh_tool_inventory` | List registered, exposed and disabled server tools. Optionally supply a client surface and complete observed names plus known policy restrictions. Missing names do not imply policy denial. |
 
 ## Requirements
 
@@ -140,6 +155,13 @@ cp .claude/agents/gh-project-manager.md ~/.claude/agents/
 Two broad GitHub Projects areas still need additional tooling: **Insights chart authoring** remains UI-driven, and project **workflow authoring beyond the covered Auto-add workflow** (for example auto-archive and other workflow types) remains UI-only apart from `deleteProjectV2Workflow`. `gh_project_workflow_autoadd_configure` covers Auto-add through the browser and verifies both repository and filter after save. View CRUD itself is API-backed; optional view `groupBy` still uses the isolated browser fallback. Iteration/sprint config and date-setting are API-backed and covered.
 
 Both remaining browser-only tools fail closed with a `capability_unavailable` error — and never import Playwright — on any runtime where the Edge/CDP fallback cannot possibly work (see [docs/CAPABILITIES.md](docs/CAPABILITIES.md)). The remote HTTP transport (`server-http.mjs`, #60) is implemented and documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); this repository does not itself provision or operate a publicly reachable deployment.
+
+Native dependency **writes** are not exposed. Sub-issue links are a separate
+relationship. Direct collaborator-role readback remains unverified.
+
+[Cloudflare Code Mode](https://github.com/EMBLEM-NLP/gh-projects-mcp/issues/81)
+is an optional read-only experiment. Local synthetic acceptance does not prove
+hosted deployment or registration in any client.
 
 ## License
 
@@ -238,3 +260,9 @@ Use `npm run commercial:preview` for the offline pricing preview and
 subscriptions, bill customers or change authorization. The new client checks
 the full live contract before execution and requires exact-call approval for
 non-read actions, independently of the existing server's confirmation gates.
+
+
+The SDK’s Streamable HTTP client uses bounded retries and coalescing for
+allowlisted reads on the same authenticated connection. It does not replay
+writes, ambiguous write acknowledgements, or session setup, and does not
+change a hosted connector’s gateway or tunnel behavior.
