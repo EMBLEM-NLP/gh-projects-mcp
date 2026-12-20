@@ -414,3 +414,147 @@ test('a failed later page cannot be used as proof of absence for view mutations'
   assert.equal(queryLog.length, 2);
   assert.ok(queryLog.every((doc) => !doc.includes('mutation')));
 });
+
+function fieldItem(value, { id = 'I', parent = 'P', updatedAt = 'updated', isArchived = true } = {}) {
+  return {
+    data: {
+      organization: { projectV2: { id: 'P', updatedAt: 'T' } },
+      node: { id, isArchived, updatedAt, project: { id: parent }, fieldValues: value },
+    },
+  };
+}
+function textValue(id) {
+  return { __typename: 'ProjectV2ItemFieldTextValue', text: id, field: { id, name: id } };
+}
+
+for (const kind of ['github-api', 'gh-cli']) {
+  test(kind + ' field pages resume the exact archived item from list cursor without paging other items', async (t) => {
+    const reads = [];
+    function query(doc, vars) {
+      check(doc);
+      if (doc.includes('query ProjectItems(')) {
+        return project('items', connection([{
+          ...row('I', true), updatedAt: 'updated',
+          fieldValues: connection([textValue('one')], 3, 'f1'),
+        }]));
+      }
+      reads.push(vars);
+      assert.equal(vars.login, 'Example');
+      assert.equal(vars.number, 1);
+      assert.equal(vars.item, 'I');
+      assert.equal(vars.first, 1);
+      assert.doesNotMatch(doc, /\bitems\s*\(/);
+      if (vars.after === 'f1') return fieldItem(connection([textValue('two')], 3, 'f2'));
+      if (vars.after === 'f2') return fieldItem(connection([textValue('three')], 3));
+      throw new Error('Unexpected field page.');
+    }
+    const backend = kind === 'github-api'
+      ? new GitHubApiBackend({
+        token: 'fixture', request({ method, body }) {
+          if (method === 'GET') return { type: 'Organization' };
+          return query(body.query, body.variables);
+        },
+      })
+      : new GhCliBackend({
+        spawn(_bin, argv) {
+          if (argv[1] !== 'graphql') return { status: 0, stderr: '', stdout: 'Organization' };
+          const variables = {};
+          for (let i = 4; i < argv.length; i += 2) {
+            const e = argv[i + 1].indexOf('=');
+            const name = argv[i + 1].slice(0, e);
+            const value = argv[i + 1].slice(e + 1);
+            variables[name] = argv[i] === '-F' ? Number(value) : value;
+          }
+          return json(query(argv[3].slice(6), variables));
+        },
+      });
+    const call = await tools(t, backend);
+    const first = await call('gh_project_item_list', { archive: 'all', pageSize: 1 });
+    assert.ok(!first.isError, first.content[0].text);
+    assert.equal(first.data.items[0].fieldValuesPage.nextCursor, 'f1');
+    const itemId = first.data.items[0].id;
+    const second = await call('gh_project_item_list', {
+      itemId, fieldValuesPageSize: 1, fieldValuesContinuation: first.data.items[0].fieldValuesPage.continuation,
+    });
+    assert.ok(!second.isError, second.content[0].text);
+    assert.equal(second.data.fieldValues[0].field.id, 'two');
+    assert.equal(second.data.isArchived, true);
+    assert.equal(second.data.projectId, 'P');
+    assert.equal(second.data.itemId, 'I');
+    assert.equal(second.data.fieldValuesPage.seenCount, 2);
+    const last = await call('gh_project_item_list', {
+      itemId, fieldValuesPageSize: 1, fieldValuesContinuation: second.data.fieldValuesPage.continuation,
+    });
+    assert.ok(!last.isError, last.content[0].text);
+    assert.equal(last.data.fieldValues[0].field.id, 'three');
+    assert.deepEqual(last.data.fieldValuesPage, {
+      totalCount: 3, returnedCount: 1, seenCount: 3, hasNextPage: false,
+      nextCursor: null, continuation: null, complete: false,
+    });
+    assert.deepEqual(reads.map(v => v.after), ['f1', 'f2']);
+  });
+}
+
+test('field-value mode distinguishes verified zero, foreign item, partial and permission failures', async (t) => {
+  let payload;
+  let requestCount = 0;
+  const call = await tools(t, new GitHubApiBackend({
+    token: 'fixture', request({ method, body }) {
+      if (method === 'GET') return { type: 'Organization' };
+      requestCount++;
+      check(body.query);
+      if (payload instanceof Error) throw payload;
+      return payload;
+    },
+  }));
+  payload = fieldItem(connection([]));
+  const verified = await call('gh_project_item_list', { itemId: 'I' });
+  assert.ok(!verified.isError, verified.content[0].text);
+  assert.deepEqual(verified.data.fieldValues, []);
+  assert.equal(verified.data.fieldValuesPage.complete, true);
+  const badOptions = await call('gh_project_item_list', { itemId: 'I', cursor: 'item-cursor' });
+  assert.equal(badOptions.isError, true);
+  assert.equal(requestCount, 1);
+  payload = fieldItem(connection([textValue('secret')]), { parent: 'foreign' });
+  const wrongProject = await call('gh_project_item_list', { itemId: 'I' });
+  assert.equal(wrongProject.isError, true);
+  assert.doesNotMatch(wrongProject.content[0].text, /secret/);
+  payload = fieldItem(connection([]), { id: 'unexpected' });
+  assert.equal((await call('gh_project_item_list', { itemId: 'I' })).isError, true);
+  payload = fieldItem(undefined);
+  assert.equal((await call('gh_project_item_list', { itemId: 'I' })).isError, true);
+  payload = new Error('GitHub API 403 Forbidden');
+  assert.equal((await call('gh_project_item_list', { itemId: 'I' })).isError, true);
+  payload = fieldItem(connection([null], 1));
+  const partial = await call('gh_project_item_list', { itemId: 'I' });
+  assert.ok(!partial.isError, partial.content[0].text);
+  assert.equal(partial.data.fieldValuesPage.complete, false);
+});
+
+test('misbound, stale, repeated and incomplete field continuations fail closed', async (t) => {
+  let payload = fieldItem(connection([textValue('one')], 3, 'f1'));
+  let fieldReads = 0;
+  const call = await tools(t, new GitHubApiBackend({
+    token: 'fixture', request({ method, body }) {
+      if (method === 'GET') return { type: 'Organization' };
+      fieldReads++;
+      check(body.query);
+      return payload;
+    },
+  }));
+  const first = await call('gh_project_item_list', { itemId: 'I', fieldValuesPageSize: 1 });
+  assert.ok(!first.isError, first.content[0].text);
+  const token = first.data.fieldValuesPage.continuation;
+  const option = { itemId: 'I', fieldValuesPageSize: 1, fieldValuesContinuation: token };
+  assert.equal((await call('gh_project_item_list', { ...option, itemId: 'X' })).isError, true);
+  assert.equal((await call('gh_project_item_list', { ...option, fieldValuesContinuation: 'raw-cursor' })).isError, true);
+  assert.equal(fieldReads, 1);
+  payload = fieldItem(connection([textValue('two')], 3, 'f2'), { updatedAt: 'new timestamp' });
+  assert.equal((await call('gh_project_item_list', option)).isError, true);
+  payload = fieldItem(connection([textValue('two')], 4, 'f2'));
+  assert.equal((await call('gh_project_item_list', option)).isError, true);
+  payload = fieldItem(connection([textValue('two')], 3, 'f1'));
+  assert.equal((await call('gh_project_item_list', option)).isError, true);
+  payload = fieldItem(connection([], 3));
+  assert.equal((await call('gh_project_item_list', option)).isError, true);
+});
