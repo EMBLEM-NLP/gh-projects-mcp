@@ -256,7 +256,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Read issue metadata, REST stateReason, parent, progress and first 100 sub-issues and dependencies per connection. Check pageInfo.hasNextPage for truncation. Missing fields are listed in unavailable. Pull requests are refused.",
+      "description": "Read issue metadata, REST stateReason, parent, progress, first 100 sub-issues and paginated native dependencies. Check pageInfo.hasNextPage and dependencyStatus for truncation or unavailable edges. Missing fields are listed in unavailable. Pull requests are refused.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
