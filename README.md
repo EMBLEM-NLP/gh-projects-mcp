@@ -161,19 +161,21 @@ relationship. Direct collaborator-role readback remains unverified.
 
 ### Cloudflare Code Mode pilot
 
-[Issue #81: Cloudflare Code Mode: pilot a read-only Projects interface](https://github.com/EMBLEM-NLP/gh-projects-mcp/issues/81)
-tracks an optional, synthetic-only pilot. The 61-tool source contract is not
-a promise that all 61 operations can execute through Code Mode.
+[Issue #81: Cloudflare Code Mode: verify one-tunnel Projects parity](https://github.com/EMBLEM-NLP/gh-projects-mcp/issues/81)
+tracks a private Mac-hosted synthetic pilot. It is not a Cloudflare-hosted
+deployment, live GitHub access, or a replacement for the direct connector.
 
-| Tier | Count | Pilot status |
+| Current tier | Count | Verified on the new adapter |
 | --- | ---: | --- |
-| Read-only | 21 | All 21 passed in the local synthetic fixture. Regular ChatGPT passed one synthetic Project snapshot; Dot passed synthetic snapshot, field-list, and view-list calls. Full per-client coverage and Codex verification remain open. |
-| Approval-gated writes | 7 | Not callable in the read-only canary. Planned: verify approval behavior and fixture-only mutations in a separate disposable test environment. |
-| Locked | 33 | Not callable in the canary. Representative denial cases passed locally; exhaustive per-operation denial coverage is planned. |
+| Read-only | 21 | Every local fixture payload matched. Through the private test tunnel, Dot passed 21/21 and regular ChatGPT passed 6/21 at the December 21 checkpoint. Local Codex and managed Codex Cloud acceptance remain open. |
+| Approval-gated writes | 7 | Routes refused unapproved calls. Each passed a separate local fake-write rehearsal with simulated host authorization, independent readback, and replay rejection. This is not native client write approval. |
+| Currently locked | 33 | Each resolves to a typed denial, not a successful execution. Backend support, authorization, and independent receipts are tracked per operation. |
 
-These are synthetic results, not live GitHub access, a hosted Worker deployment,
-or production client parity. The direct connector remains the supported path for
-production work; the pilot does not expand its permissions.
+The local Worker exposed one outer Code Mode tool and resolved all 61 inner
+operations without live mutations. A discovery or denial result does not
+establish execution parity. The target is one Mac-hosted Code Mode connector
+and one private tunnel after same-build client, authorization, and rollback
+verification. The direct connector remains in place during testing.
 
 ## License
 
