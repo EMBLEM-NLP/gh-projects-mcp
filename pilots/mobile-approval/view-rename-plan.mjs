@@ -26,12 +26,28 @@ export function createFixedViewRenameReader({target,callRead,query,verifyIsolati
  const frozen=structuredClone(target);
  const readState=createMembershipConversionReader({target:frozen,callRead,query,verifyIsolation});
  const native=makeProjectViewApi({gql:backend.gql.bind(backend),ownerRoot});
+ async function statusUpdates(){
+  const nodes=[],seen=new Set(),cursors=new Set();let cursor=null,total=null;
+  for(let pages=0;pages<20;pages++){
+   const raw=await callRead('gh_status_update_list',{projectId:frozen.projectId,pageSize:100,...(cursor?{cursor}:{})});
+   if(raw?.isError||raw?.content?.length!==1||raw.content[0]?.type!=='text'||typeof raw.content[0].text!=='string'||Buffer.byteLength(raw.content[0].text)>524288)fail('status update envelope incomplete');
+   let p;try{p=JSON.parse(raw.content[0].text);}catch{fail('invalid status update envelope');}
+   if(!Number.isSafeInteger(p?.totalCount)||p.totalCount<0||p.totalCount>2000||!unique(p.nodes)||p.nodes.length>100||typeof p.hasNextPage!=='boolean'||(total!==null&&total!==p.totalCount))fail('status update pagination incomplete');
+   total=p.totalCount;
+   for(const n of p.nodes){if(seen.has(n.id))fail('duplicate status update');seen.add(n.id);nodes.push(n);}
+   if(!p.hasNextPage){if(p.nextCursor!==null||nodes.length!==total)fail('status update count mismatch');return byId(nodes);}
+   if(!s(p.nextCursor)||cursors.has(p.nextCursor)||!p.nodes.length||nodes.length>=total)fail('invalid status update cursor');
+   cursor=p.nextCursor;cursors.add(cursor);
+  }
+  fail('status update pagination bound exceeded');
+ }
  return async()=>{
-  const state=await readState();
+  const first=native.readProject(frozen.owner,frozen.number), beforeStatus=await statusUpdates(),state=await readState(),afterStatus=await statusUpdates();
   const catalog=native.readProject(frozen.owner,frozen.number);
+  if(!eq(first,catalog)||!eq(beforeStatus,afterStatus))fail('view or status updates changed during read');
   const views=completeViews(state.views,state.fields), authoritative=completeViews(catalog.views,state.fields);
   if(catalog.id!==frozen.projectId||!eq(views,authoritative))fail('native view pagination/readback differs from project inventory');
-  return {...state,views};
+  return {...state,views,statusUpdates:afterStatus};
  };
 }
 export async function createFixedViewRenamePlan({target,readState}={}){
@@ -44,7 +60,7 @@ export async function createFixedViewRenamePlan({target,readState}={}){
  const validate=(n,a)=>{if(n!==operation||!eq(a,exact))fail('different exact action');return exact;};
  async function collect(){
   const x=await readState();
-  if(x?.complete!==true||x.workflowScopeVerified!==true||x.project?.id!==projectId||x.project.owner!==owner||x.project.number!==number||x.project.visibility!=='PRIVATE'||x.project.closed!==false||!unique(x.items)||!unique(x.workflows)||!unique(x.repositoryRecords))fail('complete isolated private project inventory required');
+  if(x?.complete!==true||x.workflowScopeVerified!==true||x.project?.id!==projectId||x.project.owner!==owner||x.project.number!==number||x.project.visibility!=='PRIVATE'||x.project.closed!==false||!unique(x.items)||!unique(x.workflows)||!unique(x.repositoryRecords)||!unique(x.statusUpdates))fail('complete isolated private project inventory required');
   return {...structuredClone(x),views:completeViews(x.views,x.fields)};
  }
  const base=await collect(), current=base.views.find(v=>v.id===viewId);
@@ -74,7 +90,7 @@ export function createFixedViewRenameWriter({plan,target,backend,delay=ms=>new P
   attempted=true;
   const native=await backend.gql(VIEW_RENAME_MUTATION,'-f','view='+target.viewId,'-f','title='+target.newName);
   const ack=native?.data?.updateProjectV2View?.projectV2View;
-  if(native?.errors?.length||ack?.id!==target.viewId||ack.name!==target.newName)return {ok:false};
+  if((native?.errors!==undefined&&(!Array.isArray(native.errors)||native.errors.length))||ack?.id!==target.viewId||ack.name!==target.newName)return {ok:false};
   // Bounded read-only reconciliation. No mutation retry, even on error.
   for(const ms of [0,1000,2500,5000]){
    if(ms)await delay(ms);

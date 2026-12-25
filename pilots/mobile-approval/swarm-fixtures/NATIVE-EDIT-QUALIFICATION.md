@@ -1,0 +1,7 @@
+# Exact saved-view rename and issue-text edit fixtures
+
+Saved view: 6 tests pass against the pinned native view cursor reader, complete status update inventory, fixed native view ID and exact mutation acknowledgement. Only title rename is eligible in this isolated fixture; preserve filter, layout, visible field ordering, sorting/grouping, peer views, items, fields, workflow state and status updates. Wrong/lost acknowledgement and collateral mutation remain uncertain with no retry. Browser-only hierarchy settings are not independently readable. Live qualification and registration remain pending.
+
+Issue edit: 12 synthetic tests pass using the native GitHub API backend source, immutable issue node ID, complete private two-issue fixture inventory, native REST and GraphQL readback, actual durable SQLite journal and signed test assertions. The isolated fixture-only gate/workflow/bridge imports are confined to this directory; the actual unmodified production exact-write gate is tested to refuse issue edit and its opt-in flag. No production or connector source changed for issue edits. Explicit title/body only, no reference syntax; readback compares control issue and dependency/membership facts. Lost/wrong acknowledgement or collateral edits are terminal uncertain. The fixture has no concurrent external actor; user-owned live app event subscription and polling effects must be audited before any live issue mutation.
+
+Neither fixture is registered or deployed. No real GitHub mutation or private user data is included.

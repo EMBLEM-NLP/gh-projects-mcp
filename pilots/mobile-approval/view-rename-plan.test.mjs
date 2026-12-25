@@ -15,7 +15,7 @@ const draftRow={id:'PVTI_DRAFT',type:'DRAFT_ISSUE',isArchived:false,createdAt:'2
 const _nativeRow=r=>({id:'PVTI_'+r.id,type:'ISSUE',isArchived:false,createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',content:{id:r.id,number:r.number,title:r.title,body:r.body,url:r.url,state:r.state,repository:{nameWithOwner:'FIXTURE/private-canary'},__typename:'Issue'},fieldValues:page([value,{__typename:'ProjectV2ItemFieldRepositoryValue'}])});
 const clone=structuredClone;
 function fixture(){
- const backing={items:[clone(draftRow)],records:[clone(record)],fields:[clone(field)],views:[],nativeViews:[],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
+ const backing={items:[clone(draftRow)],records:[clone(record)],fields:[clone(field)],views:[],nativeViews:[],statusUpdates:[{id:'PSU_FIXTURE',body:'control status',status:'ON_TRACK'}],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
  const raw=(id,name,number)=>({id,name,number,layout:'TABLE_LAYOUT',filter:'status:Todo',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',configuration:{visibleFields:{nodes:[{id:field.id,name:field.name,dataType:field.dataType,__typename:field.type}],pageInfo:{hasNextPage:false,endCursor:null}}},sortByFields:page([]),groupByFields:page([]),verticalGroupByFields:page([])});
  backing.nativeViews=[raw(target.controlViewId,'Control View',1),raw(target.viewId,target.oldName,target.viewNumber)];
  const syncViews=()=>{backing.views=backing.nativeViews.map(normalizeView)};
@@ -41,6 +41,10 @@ function fixture(){
    }
    if(n==='gh_project_field_list')return response(backing.fields);
    if(n==='gh_project_views_list')return response(backing.views);
+   if(n==='gh_status_update_list'){
+    if(backing.statusPages){const index=args.cursor?1:0;return response({nodes:[backing.statusUpdates[index]],totalCount:2,hasNextPage:index===0,nextCursor:index===0?'S_NEXT':null});}
+    return response({nodes:backing.statusUpdates,totalCount:backing.statusUpdates.length,hasNextPage:false,nextCursor:null});
+   }
    if(n==='gh_project_workflow_list')return response({nodes:backing.workflows,totalCount:backing.workflows.length,hasNextPage:false,nextCursor:null});
    throw Error('unexpected read');
  };
@@ -109,5 +113,15 @@ test('native reader rejects incomplete nested visible field, duplicate cursor/no
  f.backing.nativeViews[1].configuration.visibleFields.pageInfo.hasNextPage=true;f.syncViews();await assert.rejects(f.readState(),/incomplete|unsupported/);
  f.backing.nativeViews[1].configuration.visibleFields.pageInfo.hasNextPage=false;f.syncViews();f.backing.badCursor=true;await assert.rejects(f.readState(),/duplicate/);
  f.backing.badCursor=false;f.backing.nativeViews[1].name='unexpected native-only change';await assert.rejects(f.readState(),/differs/);
+});
+
+test('status-update pages complete, preserve controls, reject duplicate update and collateral status edit',async()=>{
+ const f=fixture();f.backing.statusPages=true;f.backing.statusUpdates.push({id:'PSU_PEER',body:'peer',status:'ON_TRACK'});
+ assert.equal((await f.readState()).statusUpdates.length,2);
+ const p=await createFixedViewRenamePlan({target,readState:f.readState});
+ f.backing.nativeViews[1].name=target.newName;
+ f.syncViews();assert.equal((await p.read()).after,true);
+ f.backing.statusUpdates[0].body='unapproved edit';assert.equal((await p.read()).after,false);
+ f.backing.statusUpdates[1].id=f.backing.statusUpdates[0].id;await assert.rejects(f.readState(),/duplicate status update/);
 });
 
