@@ -5,6 +5,10 @@ cd "$(dirname "$0")"
 TS="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 NODE="/Applications/ChatGPT.app/Contents/Resources/node"
 PORT=8768; HTTPS_PORT=8443
+# Optional offline QR helper. Compile only from this reviewed source; no network dependency.
+if [[ ! -x ./qr-enrollment && -x /usr/bin/swiftc ]]; then
+ /usr/bin/swiftc -O qr-enrollment.swift -o qr-enrollment || echo "QR helper unavailable; manual enrollment remains available." >&2
+fi
 [[ -x "$TS" && -x "$NODE" && -d node_modules ]] || { echo "Pilot prerequisites missing; do not start." >&2; exit 1; }
 if /usr/sbin/lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then echo "Local pilot port in use; no changes made." >&2; exit 1; fi
 STATUS="$("$TS" status --json)"

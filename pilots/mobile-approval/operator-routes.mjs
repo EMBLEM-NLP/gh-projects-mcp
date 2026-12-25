@@ -21,7 +21,7 @@ async function readBody(req){
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['decision','assertion'].includes(k)))throw Error('invalid body');
  return v;
 }
-export function createOperatorReviewHandler({origin,workflow,authenticateOperator}={}){
+export function createOperatorReviewHandler({origin,workflow,authenticateOperator,onDiagnostic=()=>{}}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||u.origin!==origin||typeof authenticateOperator!=='function'||typeof workflow?.review!=='function'||typeof workflow?.decide!=='function')throw Error('HTTPS and trusted operator session integration required');
  return async(req,res)=>{
@@ -35,15 +35,15 @@ export function createOperatorReviewHandler({origin,workflow,authenticateOperato
    const context=await authenticateOperator(req); // trusted callback; never request body
    if(!context?.principal||!context?.audience)return reply(res,401,{error:'Authentication required'});
    if(page&&req.method==='GET'){workflow.review(context,page[1]);return reply(res,200,ui,true)}
-   if(api&&!api[2]&&req.method==='GET')return reply(res,200,workflow.review(context,api[1]));
+   if(api&&!api[2]&&req.method==='GET'){const v=workflow.review(context,api[1]);onDiagnostic('REVIEW_LOADED');return reply(res,200,v);}
    if(api?.[2]&&req.method==='POST'){
     if(req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return reply(res,403,{error:'Invalid origin or request type'});
-    const body=await readBody(req);
-    const receipt=await workflow.decide(context,api[1],body);
+    const body=await readBody(req);onDiagnostic(body.decision==='deny'?'DECISION_DENY_RECEIVED':body.decision==='approve'?'DECISION_APPROVE_RECEIVED':'DECISION_INVALID');
+    const receipt=await workflow.decide(context,api[1],body);onDiagnostic(receipt.status==='denied'?'DECISION_DENIED':receipt.status==='executed'?'DECISION_EXECUTED':'DECISION_UNKNOWN');
     // Never expose raw backend data, credentials, or arbitrary HTML.
     return reply(res,200,{status:receipt.status});
    }
    return reply(res,405,{error:'Method not allowed'});
-  }catch{return reply(res,409,{error:'Review unavailable or decision not confirmed. Do not retry.'})}
+  }catch{onDiagnostic('REVIEW_OR_DECISION_NOT_CONFIRMED');return reply(res,409,{error:'Review unavailable or decision not confirmed. Do not retry.',diagnostic:'REVIEW_OR_DECISION_NOT_CONFIRMED'})}
  };
 }
