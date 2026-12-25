@@ -127,3 +127,15 @@ export function createMembershipConversionReader({target,callRead,query,verifyIs
  return async()=>{const first=await collect(),last=await collect();if(!eq(first,last))fail('two complete inventories disagree');return last;};
 }
 
+
+// Adapter for pinned GhCliBackend.gql and GitHubApiBackend.gql scalar-flag contract.
+// Do not export to connector; this accepts exactly the reader's two static queries.
+export function createMembershipReadQuery(backend){
+ if(typeof backend?.gql!=='function')fail('authenticated native backend required');
+ return async(document,values)=>{
+  const keys=document===REPOSITORY_READ_QUERY?['owner','repo']:document===DRAFT_READ_QUERY?['itemId']:null;
+  if(!keys||!values||Object.keys(values).length!==keys.length||keys.some(k=>!s(values[k])||values[k].length>256))fail('unexpected read document or variables');
+  return backend.gql(document,...keys.flatMap(k=>['-f',k+'='+values[k]]));
+ };
+}
+
