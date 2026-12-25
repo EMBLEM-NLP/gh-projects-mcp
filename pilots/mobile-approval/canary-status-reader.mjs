@@ -16,7 +16,7 @@ export function createCanaryStatusReader({callRead,target}={}){
   const fields=decoded(await callRead('gh_project_field_list',{owner,number}));
   const matched=Array.isArray(fields)?fields.filter(f=>f.id===fieldId):[];
   const field=matched[0];
-  if(matched.length!==1||field.name!=='Status'||field.dataType!=='SINGLE_SELECT'||field.isIssueField!==false||!Array.isArray(field.options)||!field.options.every(o=>nonempty(o.id)&&nonempty(o.name))||new Set(field.options.map(o=>o.id)).size!==field.options.length||!field.options.some(o=>o.id===from)||!field.options.some(o=>o.id===to))deny('status field/options unverified');
+  if(matched.length!==1||field.name!=='Status'||field.dataType!=='SINGLE_SELECT'||field.isIssueField!==false||!Array.isArray(field.options)||!field.options.every(o=>nonempty(o.id)&&nonempty(o.name))||new Set(field.options.map(o=>o.id)).size!==field.options.length||!field.options.some(o=>o.id===from&&(!target.fromName||o.name===target.fromName))||!field.options.some(o=>o.id===to&&(!target.toName||o.name===target.toName)))deny('status field/options unverified');
   // Require the target still be a disposable draft in this private canary,
   // and the snapshot to be complete. Never infer a draft from title alone.
   const snap=decoded(await callRead('gh_project_snapshot',{owner,number,limit:10}));

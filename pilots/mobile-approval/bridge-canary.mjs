@@ -55,7 +55,7 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  return Object.freeze({
   // Called only by the trusted connector handler after transport authentication.
   async request(session,name,args){const c=await verified(authenticateCaller,session);if(await journal.state(intentKey)!==null)deny('intent already claimed or journal unavailable');const p=await flow.submit(c,name,exactArgs(name,args));return {...p,approvalUrl:origin+'/approval/'+p.id,mutated:false};},
-  async review(session,id){const c=await verified(authenticateOperator,session);return flow.review(c,id);},
+  async review(session,id){const c=await verified(authenticateOperator,session);const review=flow.review(c,id);return {...review,display:target.title&&target.fromName&&target.toName?{owner,projectNumber:target.number,draftTitle:target.title,currentStatus:target.fromName,requestedStatus:target.toName}:undefined};},
   async decide(session,id,decision){const c=await verified(authenticateOperator,session);const r=await flow.decide(c,id,decision);if(r.status==='denied')return r;return {status:r.result.status==='verified'?'executed':'uncertain',readback:r.result.observed,retryAllowed:false};}
  });
 }

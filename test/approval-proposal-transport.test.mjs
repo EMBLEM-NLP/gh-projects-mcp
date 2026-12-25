@@ -8,7 +8,7 @@ const tools=JSON.parse(readFileSync(new URL('../contracts/tools.json',import.met
 const args={projectId:'P',itemId:'I',fieldId:'F',valueType:'single_select',value:'B'};
 async function fixture(t,authorized){
  const session={},calls=[];const bridge={request:async(s,n,a)=>{assert.equal(s,session);assert.equal(n,'gh_project_item_edit');assert.deepEqual(a,args);calls.push('proposal');return {status:'awaiting-operator-review',approvalUrl:'https://approval.example.test/approval/fixture',expiresAt:123,mutated:false};}};
- const surface=createApprovalProposalSurface({protectedTools:tools,protectedRead:async(n,a)=>{calls.push(n);return{content:[{type:'text',text:'protected read'}]};},authenticatedSession:async()=>authorized?session:null,bridge});
+ const surface=createApprovalProposalSurface({protectedTools:tools,protectedRead:async(n,_a)=>{calls.push(n);return{content:[{type:'text',text:'protected read'}]};},authenticatedSession:async()=>authorized?session:null,bridge});
  const srv=new Server({name:'approval-fixture',version:'1.0.0'},{capabilities:{tools:{}}}),client=new Client({name:'test-client',version:'1.0.0'});const [a,b]=InMemoryTransport.createLinkedPair();
  srv.setRequestHandler(ListToolsRequestSchema,()=>surface.listTools());srv.setRequestHandler(CallToolRequestSchema,({params},extra)=>surface.call(params,extra));await srv.connect(a);await client.connect(b);t.after(async()=>{await client.close();await srv.close();});return{client,calls};
 }
