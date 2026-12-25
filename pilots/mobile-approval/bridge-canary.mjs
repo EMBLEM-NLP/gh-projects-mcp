@@ -9,13 +9,15 @@ const op='gh_project_item_edit';
 const keys=['projectId','itemId','fieldId','valueType','value'];
 const nonempty=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-export function createStatusApprovalBridge({origin,rpID,principal,audience,target,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000}={}){
+export function createStatusApprovalBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000}={}){
  const u=new URL(origin);
- if(u.origin!==origin||u.protocol!=='https:'||u.hostname!==rpID||!nonempty(principal)||!nonempty(audience)||![authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse].every(f=>typeof f==='function'))deny('trusted host configuration required');
+ if(u.origin!==origin||u.protocol!=='https:'||u.hostname!==rpID||!nonempty(principal)||!nonempty(audience)||typeof journal?.claim!=='function'||typeof journal?.finish!=='function'||typeof journal?.state!=='function'||![authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse].every(f=>typeof f==='function'))deny('trusted host configuration required');
  const {owner,projectId,itemId,fieldId,from,to}=target??{};
  if(![owner,projectId,itemId,fieldId,from,to].every(nonempty)||from===to)deny('fixed disposable target required');
  const exact=Object.freeze({projectId,itemId,fieldId,valueType:'single_select',value:to});
  const ctx=Object.freeze({principal,audience});
+ // Deliberately independent of review/request/session IDs and process lifetime.
+ const intentKey=hash(['status-canary-v1',owner,projectId,itemId,fieldId,from,to]);
  const same=c=>c?.principal===principal&&c?.audience===audience;
  async function verified(auth,session){if(!same(await auth(session)))deny('authenticated host context required');return ctx;}
  function exactArgs(name,raw){
@@ -40,17 +42,19 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  // WebAuthn gate. Any uncertain result is terminal, even if readback matches.
  async function invoke(name,a){
   exactArgs(name,a);
+  if(await journal.claim(intentKey)!==true)deny('intent already claimed or journal unavailable');
   let ack=false;
   try{const r=await writeOnce(name,a);ack=r?.ok===true;}catch{}
   let observed=null;
   try{observed=(await read()).value;}catch{}
-  if(!ack||observed!==to)return {status:'uncertain',observed,retryAllowed:false};
-  return {status:'verified',observed,retryAllowed:false};
+  const result=ack&&observed===to?'verified':'uncertain';
+  let persisted=false;try{persisted=await journal.finish(intentKey,result)===true;}catch{}
+  return {status:persisted?result:'uncertain',observed,retryAllowed:false};
  }
  const flow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse});
  return Object.freeze({
   // Called only by the trusted connector handler after transport authentication.
-  async request(session,name,args){const c=await verified(authenticateCaller,session);const p=await flow.submit(c,name,exactArgs(name,args));return {...p,approvalUrl:origin+'/approval/'+p.id,mutated:false};},
+  async request(session,name,args){const c=await verified(authenticateCaller,session);if(await journal.state(intentKey)!==null)deny('intent already claimed or journal unavailable');const p=await flow.submit(c,name,exactArgs(name,args));return {...p,approvalUrl:origin+'/approval/'+p.id,mutated:false};},
   async review(session,id){const c=await verified(authenticateOperator,session);return flow.review(c,id);},
   async decide(session,id,decision){const c=await verified(authenticateOperator,session);const r=await flow.decide(c,id,decision);if(r.status==='denied')return r;return {status:r.result.status==='verified'?'executed':'uncertain',readback:r.result.observed,retryAllowed:false};}
  });
