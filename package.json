@@ -3,6 +3,7 @@
   "version": "1.9.0",
   "description": "MCP server for managing GitHub Projects v2 (fields, items, views, sub-issues, status updates) across any repo/owner",
   "type": "module",
+  "license": "UNLICENSED",
   "bin": {
     "gh-projects-mcp": "./server.mjs",
     "gh-projects-mcp-http": "./server-http.mjs",

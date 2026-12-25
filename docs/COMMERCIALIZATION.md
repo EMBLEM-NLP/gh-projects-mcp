@@ -1,7 +1,7 @@
 # Commercial pilot: hosted GitHub Projects infrastructure
 
 **Status: proposed prices and offline reference implementation, not a live commercial service.**
-New EMBLEM-owned material is all rights reserved; prior grants remain subject to their original terms. See [LICENSE](../LICENSE).
+New EMBLEM-owned material is all rights reserved; prior licensed revisions retain the terms applicable to them. See [LICENSE](../LICENSE).
 Do not relicense already distributed code, restrict existing GitHub rights, or
 interpret a purchased plan as approval to mutate a GitHub resource.
 
@@ -108,7 +108,7 @@ unavailable on unsupported runtimes.
    revocation; no process-wide shared GitHub identity in multi-tenant hosting.
 2. **P0 entitlement** — authenticated subscription/tenant state, plan changes,
    invitation and seat policy, fail-closed checks server-side, never gate the
-   previously licensed self-hosted edition through a vendor subscription.
+   previously licensed self-hosted revisions through a vendor subscription.
 3. **P0 metering** — durable atomic usage reservations and completion receipts,
    idempotency under retries/concurrency, credit schedule benchmarked on real
    costs, limit enforcement, refunds/failed-call policy, budgets and opt-in overage.

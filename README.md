@@ -165,7 +165,7 @@ hosted deployment or registration in any client.
 
 ## License
 
-All rights reserved for newly covered EMBLEM-owned material. See [LICENSE](LICENSE); previous license grants are unaffected.
+Copyright (c) 2026 EMBLEM-NLP. All rights reserved for newly covered EMBLEM-owned material. See [LICENSE](LICENSE). Earlier license grants and third-party terms are unaffected.
 
 ### Project snapshot
 
@@ -254,7 +254,7 @@ load the policy or explicitly call the checker. See the [workstream report](repo
 
 See the [commercialization plan](docs/COMMERCIALIZATION.md) for proposed hosted
 pricing, revenue scenarios, distribution and production acceptance gates. The
-Previously licensed self-hosted revisions retain the terms applicable to them.
+Previously licensed revisions remain subject to their original terms and are not gated by an EMBLEM subscription.
 Use `npm run commercial:preview` for the offline pricing preview and
 `node scripts/projects.mjs --help` for the SDK-backed CLI. These do not create
 subscriptions, bill customers or change authorization. The new client checks
