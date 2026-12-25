@@ -10,7 +10,7 @@ try{
  const v=await r.json();
  const expiresAt=typeof v.expiresAt==='number'?v.expiresAt:Date.parse(v.expiresAt);
  if(!Number.isFinite(expiresAt)||Date.now()>=expiresAt){status.textContent='Review expired or has an invalid expiry. No decision sent from this page. Check owner-service status before requesting a fresh review.';throw Error('expiry');}
- if(v.display){const x=v.display;const detail=x.newDraft?'Create draft issue: '+x.newDraft:x.requestedTitle?'Edit draft title: '+x.requestedTitle:x.draftTitle+' · '+x.currentStatus+' → '+x.requestedStatus;document.getElementById('summary').textContent='Project '+x.owner+' #'+x.projectNumber+' · '+detail;}
+ if(v.display){const x=v.display;const detail=x.operation==='gh_project_view_edit'?'Rename saved view #'+x.viewNumber+': '+x.oldName+' → '+x.newName:x.newDraft?'Create draft issue: '+x.newDraft:x.requestedTitle?'Edit draft title: '+x.requestedTitle:x.draftTitle+' · '+x.currentStatus+' → '+x.requestedStatus;document.getElementById('summary').textContent='Project '+x.owner+' #'+(x.projectNumber??x.number)+' · '+detail;}
  d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(expiresAt).toISOString()},null,2);
  status.textContent='Review ready. Expires at '+new Date(expiresAt).toLocaleTimeString()+'. No decision sent from this page.';
  approve.disabled=deny.disabled=false;

@@ -9,6 +9,7 @@ import {createStatusApprovalBridge} from './bridge-canary.mjs';
 import {createPlannedApprovalBridge} from './draft-title-canary.mjs';
 import {createCanaryStatusReader} from './canary-status-reader.mjs';
 import {createApprovalDispatcher} from './approval-dispatcher.mjs';
+import {createFixedViewRenameWriter} from './view-rename-plan.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
@@ -20,7 +21,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0&&s.length<=1024;
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(hash(a),hash(b));
 async function body(req){let size=0,buf=[];for await(const x of req){size+=Buffer.byteLength(x);if(size>32768)throw Error('body too large');buf.push(Buffer.from(x));}const v=JSON.parse(Buffer.concat(buf).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('bad body');return v;}
 const json=(res,status,v)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(v));};
-export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
+export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,viewRenamePlan,viewRenameTarget,viewRenameBackend,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||origin!==u.origin||!u.hostname.endsWith('.ts.net')||![ownerLogin,principal,audience,connectorHost,connectorSecret,grant].every(nonempty)||!(/^[A-Za-z0-9_-]{43}$/.test(connectorSecret))||!(/^[A-Za-z0-9_-]{32}$/.test(grant)))throw Error('explicit private connector and per-launch enrollment grant required');
  if(![credentialStore?.getCredential,credentialStore?.commitCounter,credentialStore?.storeCredential].every(x=>typeof x==='function'))throw Error('durable operator store required');
@@ -28,12 +29,23 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  // A connector principal identifies the explicitly configured private service
  // instance, not the individual human or the remote ChatGPT/Codex client.
  const ownerRequest=req=>loopback(req.socket?.remoteAddress)&&req.headers.host===u.host&&req.headers['tailscale-user-login']===ownerLogin?ctx:null;
- if((!target&&!draftCreationPlan&&!membershipAddPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
+ const renameMode=[viewRenamePlan,viewRenameTarget,viewRenameBackend].some(x=>x!==undefined);
+ const renameDisplay=viewRenamePlan?.display;
+ const renameId=(x,p)=>typeof x==='string'&&new RegExp('^'+p+'_[A-Za-z0-9_-]+$').test(x);
+ if(renameMode&&(!viewRenamePlan||!viewRenameTarget||!viewRenameBackend||target!==undefined||draftCreationPlan!==undefined||membershipAddPlan!==undefined||writeOnce!==undefined||
+   viewRenamePlan.operation!=='gh_project_view_edit'||!(/^[a-f0-9]{64}$/.test(viewRenamePlan.intentKey))||
+   ![viewRenamePlan.validate,viewRenamePlan.read,viewRenameBackend.gql].every(f=>typeof f==='function')||
+   renameDisplay?.operation!=='gh_project_view_edit'||!renameId(renameDisplay.projectId,'PVT')||!renameId(renameDisplay.viewId,'PVTV')||!renameId(renameDisplay.controlViewId,'PVTV')||
+   renameDisplay.viewId===renameDisplay.controlViewId||['owner','number','projectId','viewId','viewNumber','controlViewId','oldName','newName'].some(k=>viewRenameTarget[k]!==renameDisplay[k])||!nonempty(renameDisplay.owner)||!Number.isSafeInteger(renameDisplay.number)||renameDisplay.number<1||
+   !Number.isSafeInteger(renameDisplay.viewNumber)||renameDisplay.viewNumber<=1||!nonempty(renameDisplay.oldName)||!nonempty(renameDisplay.newName)||
+   renameDisplay.oldName.toLowerCase()===renameDisplay.newName.toLowerCase()))
+  throw Error('exclusive fixed nondefault title-only view rename mode required');
+ if((!target&&!draftCreationPlan&&!membershipAddPlan&&!renameMode)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
  if(membershipAddPlan&&(membershipAddPlan.operation!=='gh_project_item_add'||!(/^[a-f0-9]{64}$/.test(membershipAddPlan.intentKey))||![membershipAddPlan.validate,membershipAddPlan.read,membershipAddPlan.decodeAcknowledgement,membershipAddPlan.confirmAcknowledgement].every(f=>typeof f==='function')))throw Error('trusted fixed membership plan required');
  const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
   getCredential:c=>credentialStore.getCredential(c),commitCounter:(c,id,old,next)=>credentialStore.commitCounter(c,id,old,next),
-  generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce};
+  generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce:renameMode?createFixedViewRenameWriter({plan:viewRenamePlan,target:viewRenameTarget,backend:viewRenameBackend}):writeOnce};
  const entries=[];
  if(target){
   const exact=Object.freeze({projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',value:target.to});
@@ -45,8 +57,21 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  }
  if(draftCreationPlan)entries.push({operation:'gh_project_item_create',validate:(name,raw)=>draftCreationPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan})});
  if(membershipAddPlan)entries.push({operation:'gh_project_item_add',validate:(name,raw)=>membershipAddPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:membershipAddPlan})});
+ if(renameMode){
+  const exact=Object.freeze({owner:renameDisplay.owner,number:renameDisplay.number,viewName:renameDisplay.oldName,name:renameDisplay.newName});
+  const validate=(name,raw)=>{
+   if(name!=='gh_project_view_edit'||!raw||typeof raw!=='object'||Array.isArray(raw)||
+      Object.keys(raw).length!==Object.keys(exact).length||Object.keys(exact).some(k=>!Object.hasOwn(raw,k)||raw[k]!==exact[k]))
+     throw Error('fixed title-only view rename scope required');
+   viewRenamePlan.validate(name,raw);
+   return exact;
+  };
+  // The planned bridge validates again, then claims the durable intent before
+  // invoking the single fixed native writer, which independently re-reads.
+  entries.push({operation:'gh_project_view_edit',validate,bridge:createPlannedApprovalBridge({...bridgeConfig,plan:viewRenamePlan})});
+ }
  const bridge=createApprovalDispatcher({entries,origin,now,maxPending:1});
- const scope=membershipAddPlan?(entries.length===1?'one fixed exact project membership addition':entries.length+' fixed canaries, one pending review at a time'):target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition';
+ const scope=renameMode?'one fixed exact nondefault Project view title rename':membershipAddPlan?(entries.length===1?'one fixed exact project membership addition':entries.length+' fixed canaries, one pending review at a time'):target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition';
  let consumed=false,attempts=0,latest=null,diagnostic='NOT_STARTED';const expiry=now()+300000;
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},
@@ -74,3 +99,4 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  };
  return Object.freeze({operator,connector});
 }
+
