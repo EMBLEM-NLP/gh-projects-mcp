@@ -1,0 +1,50 @@
+// Offline qualification candidate; deliberately not registered or exposed by MCP.
+// The reader is independently trusted and must attest complete paginated projections.
+import {createHash} from 'node:crypto';
+const hash=x=>createHash('sha256').update(canon(x)).digest('hex');
+const canon=x=>{if(x===null||['string','boolean'].includes(typeof x)||(typeof x==='number'&&Number.isFinite(x)))return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(canon).join(',')+']';if(x&&Object.getPrototypeOf(x)===Object.prototype)return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}';throw Error('Non-JSON fixture');};
+const same=(a,b)=>canon(a)===canon(b);
+const copy=structuredClone;
+const deny=m=>{throw Error('Repository fixture denied: '+m)};
+const txt=x=>typeof x==='string', non=x=>txt(x)&&x.length>0;
+const id=x=>non(x)&&x.length<=1024;
+const unique=(xs,k)=>Array.isArray(xs)&&xs.every(x=>id(x[k]))&&new Set(xs.map(x=>x[k])).size===xs.length;
+const ints=x=>Number.isSafeInteger(x)&&x>0;
+const set=(xs)=>[...new Set(xs)].sort();
+const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const locked=Object.freeze(['gh_issue_close','gh_pr_merge','gh_project_unlink','gh_project_collaborator_set','gh_project_workflow_autoadd_configure','gh_project_workflow_delete']);
+export const fixtureOperations=Object.freeze(['gh_issue_create','gh_issue_edit','gh_label_ensure','gh_pr_create','gh_project_link','gh_subissue_link','gh_subissue_reprioritize','gh_subissue_unlink']);
+export const lockedOperations=locked;
+function keys(a,allowed,required=[]){if(!a||Object.getPrototypeOf(a)!==Object.prototype||Object.keys(a).some(x=>!allowed.includes(x))||required.some(x=>!(x in a)))deny('invalid arguments');canon(a);}
+function arrays(a,k){if(a[k]!==undefined&&(!Array.isArray(a[k])||a[k].some(v=>!non(v))||new Set(a[k]).size!==a[k].length))deny('invalid '+k);}
+function normalize(s,scope){if(!s||s.complete!==true||!same(s.scope,scope))deny('incomplete or wrong scope'); for(const k of ['issues','labels','prs','links','workflows','projectItems'])if(!unique(s[k],'id'))deny('missing/duplicate '+k);
+ if(!s.branches||Object.values(s.branches).some(x=>!sha(x))||!Array.isArray(s.milestones)||!Array.isArray(s.issueTypes)||!Array.isArray(s.assignableUsers))deny('unverified branch/metadata inventory');
+ if(!Array.isArray(s.children)||s.children.some(r=>!id(r.parentId)||!Array.isArray(r.childIds)||r.childIds.some(c=>!id(c))||new Set(r.childIds).size!==r.childIds.length)||new Set(s.children.map(r=>r.parentId)).size!==s.children.length)deny('incomplete hierarchy');
+ for(const i of s.issues)if(i.type!=='ISSUE'||i.repoId!==scope.repoId||!ints(i.number)||!non(i.title)||!txt(i.body)||!['open','closed'].includes(i.state)||!(i.parentId===null||id(i.parentId))||!Array.isArray(i.labels)||!Array.isArray(i.assignees)||!('milestone' in i)||!('issueType' in i)||!('stateReason' in i))deny('issue projection incomplete');
+ if(new Set(s.issues.map(i=>i.number)).size!==s.issues.length)deny('duplicate issue number');
+ for(const r of s.children){const p=s.issues.find(i=>i.id===r.parentId);if(!p||r.childIds.some(c=>s.issues.find(i=>i.id===c)?.parentId!==p.id))deny('inconsistent hierarchy');}
+ for(const i of s.issues)if(i.parentId!==null&&!s.children.some(r=>r.parentId===i.parentId&&r.childIds.includes(i.id)))deny('missing reverse hierarchy');
+ return copy(s);
+}
+const pick=(xs,k,v)=>{const m=xs.filter(x=>x[k]===v);if(m.length!==1)deny('target unknown/ambiguous');return m[0];};
+const exactRepo=(a,s)=>{if(a.owner!==s.owner||a.repo!==s.repo)deny('wrong repository');};
+const project=(a,s)=>{if(a.owner!==s.owner||a.number!==s.projectNumber||!id(s.projectId))deny('wrong project');};
+function additive(base,actual,collection,projection){const extras=actual[collection].filter(x=>!base[collection].some(y=>y.id===x.id));if(extras.length!==1)return null;const added=extras[0];if(!id(added.id)||!Object.keys(projection).every(k=>same(added[k],projection[k])))return null;const reduced=copy(actual);reduced[collection]=reduced[collection].filter(x=>x.id!==added.id);return same(reduced,base)?added:null;}
+export function createIssueWorkflowFixturePlan({scope,operation,arguments:args,snapshot,readSnapshot}={}){
+ if(!fixtureOperations.includes(operation))deny('operation remains locked');
+ if(!scope||scope.privateFixture!==true||![scope.owner,scope.repo,scope.repoId].every(id)||typeof readSnapshot!=='function')deny('trusted disposable scope required');
+ const a=copy(args),b=normalize(snapshot,scope),next=copy(b);let added=null,collection=null;
+ const issue=n=>pick(next.issues,'number',n), node=n=>pick(next.issues,'id',n);
+ const repoKeys=['owner','repo'];
+ const labelName=x=>b.labels.some(l=>l.name===x);const user=x=>b.assignableUsers.includes(x);
+ if(operation==='gh_issue_create'){keys(a,[...repoKeys,'title','body','labels','milestone'],[...repoKeys,'title']);exactRepo(a,scope);arrays(a,'labels');if(!non(a.title)||(a.body!==undefined&&!txt(a.body))||(a.labels??[]).some(l=>!labelName(l))||b.issues.some(i=>i.title===a.title))deny('unqualified issue create');const milestone=a.milestone===undefined?null:pick(b.milestones,'title',a.milestone).number;collection='issues';added={type:'ISSUE',repoId:scope.repoId,title:a.title,body:a.body??'',labels:set(a.labels??[]),milestone,state:'open',stateReason:null,assignees:[],issueType:null,parentId:null};}
+ else if(operation==='gh_issue_edit'){keys(a,[...repoKeys,'number','title','body','labels','removeLabels','assignees','removeAssignees','milestoneNumber','issueType','state'],[...repoKeys,'number']);exactRepo(a,scope);const i=issue(a.number);if(a.state!==undefined&&a.state!=='open')deny('close is locked');for(const k of ['labels','removeLabels','assignees','removeAssignees'])arrays(a,k);if([...(a.labels??[]),...(a.removeLabels??[])].some(v=>!labelName(v))||[...(a.assignees??[]),...(a.removeAssignees??[])].some(v=>!user(v))||(a.labels??[]).some(v=>(a.removeLabels??[]).includes(v))||(a.assignees??[]).some(v=>(a.removeAssignees??[]).includes(v)))deny('unknown or conflicting field');if(a.title!==undefined){if(!non(a.title))deny('title');i.title=a.title;}if(a.body!==undefined){if(!txt(a.body))deny('body');i.body=a.body;}i.labels=set([...i.labels,...(a.labels??[])].filter(x=>!(a.removeLabels??[]).includes(x)));i.assignees=set([...i.assignees,...(a.assignees??[])].filter(x=>!(a.removeAssignees??[]).includes(x)));if(a.milestoneNumber!==undefined){if(a.milestoneNumber!==null&&!b.milestones.some(m=>m.number===a.milestoneNumber))deny('unknown milestone');i.milestone=a.milestoneNumber;}if(a.issueType!==undefined){if(a.issueType!==null&&!b.issueTypes.includes(a.issueType))deny('unknown issue type');i.issueType=a.issueType;}if(a.state==='open'){i.state='open';i.stateReason=null;}}
+ else if(operation==='gh_label_ensure'){keys(a,[...repoKeys,'name','color','description'],[...repoKeys,'name','color']);exactRepo(a,scope);if(!non(a.name)||!/^[a-fA-F0-9]{6}$/.test(a.color)||(a.description!==undefined&&!txt(a.description))||b.labels.some(l=>l.name.toLowerCase()===a.name.toLowerCase()))deny('existing label or invalid color');collection='labels';added={name:a.name,color:a.color.toLowerCase(),description:a.description??''};}
+ else if(operation==='gh_pr_create'){keys(a,[...repoKeys,'title','body','head','base','draft'],[...repoKeys,'title','head']);exactRepo(a,scope);const base=a.base??'main';if(!non(a.title)||(a.body!==undefined&&!txt(a.body))||(a.draft!==undefined&&typeof a.draft!=='boolean')||a.head===base||!sha(b.branches[a.head])||!sha(b.branches[base])||b.branches[a.head]===b.branches[base]||b.prs.some(p=>p.head===a.head&&p.base===base&&p.state==='open'))deny('unqualified pull request');collection='prs';added={title:a.title,body:a.body??'',head:a.head,base,headSha:b.branches[a.head],baseSha:b.branches[base],repoId:scope.repoId,draft:a.draft??false,state:'open'};}
+ else if(operation==='gh_project_link'){keys(a,['owner','number','repo'],['owner','number','repo']);project(a,scope);if(a.repo!==scope.owner+'/'+scope.repo||b.links.some(x=>x.repoId===scope.repoId))deny('only one same-owner repository link');collection='links';added={repoId:scope.repoId,projectId:scope.projectId,owner:scope.owner,repo:scope.repo};}
+ else {const link=operation==='gh_subissue_link', move=operation==='gh_subissue_reprioritize';keys(a,['parentNodeId','childNodeId',...(link?['apply']:move?['afterChildNodeId']:[])],['parentNodeId','childNodeId']);if(link&&a.apply!==true)deny('preview is not a write');const p=node(a.parentNodeId),c=node(a.childNodeId);if(p.id===c.id)deny('self-parent');const row=pick(next.children,'parentId',p.id);if(link){if(c.parentId!==null||row.childIds.includes(c.id))deny('child already parented');let ancestor=p;const seen=new Set();while(ancestor){if(ancestor.id===c.id||seen.has(ancestor.id))deny('hierarchy cycle');seen.add(ancestor.id);ancestor=ancestor.parentId===null?null:node(ancestor.parentId);}row.childIds.push(c.id);c.parentId=p.id;}else{if(c.parentId!==p.id||!row.childIds.includes(c.id))deny('unknown child membership');row.childIds=row.childIds.filter(x=>x!==c.id);if(move){if(a.afterChildNodeId!==undefined&&!row.childIds.includes(a.afterChildNodeId))deny('invalid predecessor');row.childIds.splice(a.afterChildNodeId===undefined?0:row.childIds.indexOf(a.afterChildNodeId)+1,0,c.id);}else c.parentId=null;}}
+ if(!added&&same(next,b))deny('no-op');
+ const fingerprint=hash([scope,operation,a,b,added]),intentKey=hash(['repo-issue-fixture-v1',scope,operation,a]);let observed=null;
+ return Object.freeze({operation,intentKey,fingerprint,display:{scope,operation,arguments:a,before:b,expected:added??next},validate(name,v){if(name!==operation||!same(a,v))deny('exact action changed');return copy(a);},async read(){const actual=normalize(await readSnapshot(),scope);observed=added?additive(b,actual,collection,added):null;return {before:same(b,actual),after:added?!!observed:same(next,actual),fingerprint,observedId:observed?.id??null};},verifyAcknowledgement(ack,read){return ack?.ok===true&&read?.after===true&&(!added||(id(ack.id)&&ack.id===read.observedId));}});
+}
+

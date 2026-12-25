@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMBLEM · Review exact change</title><style>body{font:16px system-ui;margin:0;background:#f3f5f7;color:#14212b}main{max-width:36rem;margin:auto;padding:24px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #b9c5cf;padding:16px;border-radius:12px;font-size:14px}button{display:block;width:100%;padding:17px;margin:12px 0;border:1px solid #43556a;border-radius:10px;font:600 16px system-ui;background:#fff;color:#14212b}#approve{background:#113b45;color:white}button:disabled{opacity:.5}small{color:#425863}</style><main><h1>Review one GitHub change</h1><p>This page never approves automatically. Check the exact operation, caller, target and value.</p><p id="summary" role="status"></p><pre id="details">Loading review…</pre><small id="status" role="status"></small><button id="deny" disabled>Deny</button><button id="approve" disabled>Approve exact change with passkey</button></main><script type="module">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMBLEM · Review exact change</title><style>body{font:16px system-ui;margin:0;background:#f3f5f7;color:#14212b}main{max-width:36rem;margin:auto;padding:24px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:1px solid #b9c5cf;padding:16px;border-radius:12px;font-size:14px}button{display:block;width:100%;padding:17px;margin:12px 0;border:1px solid #43556a;border-radius:10px;font:600 16px system-ui;background:#fff;color:#14212b}#approve{background:#113b45;color:white}button:disabled{opacity:.5}small{display:block;color:#425863;font-size:15px;line-height:1.45;margin:12px 0}.handoff{background:#e5eef2;padding:14px;border-radius:10px;line-height:1.45}</style><main><h1>Review one GitHub change</h1><p>This page never approves automatically. Check the exact operation, caller, target and value.</p><p class="handoff"><strong>On iPhone or iPad:</strong> Open this review in the standalone Safari app before approving. If this page opened inside another app, use its browser/compass or Share menu to open in Safari, or copy the address into Safari manually. Keep this private review link to yourself. A Face ID or passkey sign-in prompt alone does not mean GitHub changed. Wait for the server-confirmed result below.</p><p id="summary" role="status"></p><pre id="details">Loading review…</pre><small id="status" role="status" aria-live="polite" aria-atomic="true">Checking review availability…</small><button id="deny" disabled>Deny</button><button id="approve" disabled>Approve exact change with passkey</button></main><script type="module">
 const d=document.getElementById('details'),status=document.getElementById('status'),approve=document.getElementById('approve'),deny=document.getElementById('deny');
 const id=location.pathname.split('/').at(-1);
 const raw=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
@@ -8,23 +8,28 @@ try{
  if(!window.isSecureContext||!window.PublicKeyCredential||!(/^[0-9a-f-]{36}$/i.test(id)))throw Error('Verified HTTPS approval session required.');
  const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('Review unavailable or expired.');
  const v=await r.json();
+ const expiresAt=typeof v.expiresAt==='number'?v.expiresAt:Date.parse(v.expiresAt);
+ if(!Number.isFinite(expiresAt)||Date.now()>=expiresAt){status.textContent='Review expired or has an invalid expiry. No decision sent from this page. Check owner-service status before requesting a fresh review.';throw Error('expiry');}
  if(v.display){const x=v.display;const detail=x.newDraft?'Create draft issue: '+x.newDraft:x.requestedTitle?'Edit draft title: '+x.requestedTitle:x.draftTitle+' · '+x.currentStatus+' → '+x.requestedStatus;document.getElementById('summary').textContent='Project '+x.owner+' #'+x.projectNumber+' · '+detail;}
- d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(v.expiresAt).toISOString()},null,2);
+ d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(expiresAt).toISOString()},null,2);
+ status.textContent='Review ready. Expires at '+new Date(expiresAt).toLocaleTimeString()+'. No decision sent from this page.';
  approve.disabled=deny.disabled=false;
  async function choose(decision){
-  approve.disabled=deny.disabled=true;status.textContent='Waiting for confirmation…';
+  approve.disabled=deny.disabled=true;let submitted=false;status.textContent=decision==='approve'?'Waiting for passkey verification. No decision sent yet.':'Preparing denial…';
   try{
    let assertion;
    if(decision==='approve'){
-    if(Date.now()>=v.expiresAt)throw Error('Review expired. Request a new review.');
+    if(Date.now()>=expiresAt)throw Error('Review expired.');
     const o=v.options;const credential=await navigator.credentials.get({publicKey:{...o,challenge:raw(o.challenge),allowCredentials:o.allowCredentials.map(c=>({...c,id:raw(c.id)})),userVerification:'required'}});
     if(!credential||credential.type!=='public-key')throw Error('No verified passkey response.');
     assertion={id:credential.id,rawId:b64(credential.rawId),type:credential.type,clientExtensionResults:credential.getClientExtensionResults(),response:{clientDataJSON:b64(credential.response.clientDataJSON),authenticatorData:b64(credential.response.authenticatorData),signature:b64(credential.response.signature),userHandle:b64(credential.response.userHandle)}};
    }
+   if(Date.now()>=expiresAt)throw Error('Review expired.');
+   submitted=true;status.textContent='Submitting decision; waiting for server-confirmed result…';
    const response=await fetch(endpoint+'/decision',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision,assertion})});if(!response.ok)throw Error('Decision not confirmed. Do not retry blindly.');
-   const receipt=await response.json();status.textContent=receipt.status==='executed'?'Approved operation executed; independent readback required.':receipt.status==='denied'?'Denied. No change requested.':'Outcome unknown. Do not retry.';
-  }catch(e){status.textContent=e.message+' No automatic retry.';}
+   const receipt=await response.json();status.textContent=receipt.status==='executed'&&decision==='approve'?'Server confirmed: approved operation executed. Independent readback required.':receipt.status==='denied'&&decision==='deny'?'Server confirmed: denied. No change requested.':'Outcome unknown. Check owner-service status. Do not submit another decision.';
+  }catch(e){if(submitted){status.textContent='Decision submission attempted, but the server result was not confirmed. Check owner-service status before any further request. Do not retry.';}else if(Date.now()>=expiresAt){status.textContent='Review expired. No decision sent from this page. Check owner-service status and request a fresh review only if appropriate.';}else{status.textContent='Passkey or decision preparation was not completed. No decision sent from this page. On iPhone or iPad, reopen the same pending review directly in Safari before expiry. No automatic retry.';}}
  }
  approve.addEventListener('click',()=>choose('approve'),{once:true});deny.addEventListener('click',()=>choose('deny'),{once:true});
-}catch(e){status.textContent=e.message;}
+}catch(e){if(e.message!=='expiry')status.textContent='Review not ready. No decision sent from this page. Check the private owner service and review expiry; on iPhone or iPad open in standalone Safari.';}
 </script></html>

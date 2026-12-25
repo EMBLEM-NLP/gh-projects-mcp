@@ -8,6 +8,8 @@ import {createPasskeyEnrollment} from './enrollment.mjs';
 import {createStatusApprovalBridge} from './bridge-canary.mjs';
 import {createPlannedApprovalBridge} from './draft-title-canary.mjs';
 import {createCanaryStatusReader} from './canary-status-reader.mjs';
+import {createApprovalDispatcher} from './approval-dispatcher.mjs';
+import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
 const cspHash=s=>createHash('sha256').update(s).digest('base64');
@@ -26,12 +28,22 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  // A connector principal identifies the explicitly configured private service
  // instance, not the individual human or the remote ChatGPT/Codex client.
  const ownerRequest=req=>loopback(req.socket?.remoteAddress)&&req.headers.host===u.host&&req.headers['tailscale-user-login']===ownerLogin?ctx:null;
- if(draftCreationPlan&&(target||draftCreationPlan.operation!=='gh_project_item_create'))throw Error('exactly one trusted canary mode required');
+ if((!target&&!draftCreationPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
  const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
   getCredential:c=>credentialStore.getCredential(c),commitCounter:(c,id,old,next)=>credentialStore.commitCounter(c,id,old,next),
   generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce};
- const bridge=draftCreationPlan?createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan}):createStatusApprovalBridge({...bridgeConfig,target,readCurrent:createCanaryStatusReader({target,callRead})});
+ const entries=[];
+ if(target){
+  const exact=Object.freeze({projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',value:target.to});
+  entries.push({operation:'gh_project_item_edit',validate:(name,raw)=>{
+   const a=prepareProjectOperation(name,raw).arguments;
+   if(Object.keys(a).length!==Object.keys(exact).length||Object.keys(exact).some(k=>a[k]!==exact[k]))throw Error('fixed status scope required');
+   return exact;
+  },bridge:createStatusApprovalBridge({...bridgeConfig,target,readCurrent:createCanaryStatusReader({target,callRead})})});
+ }
+ if(draftCreationPlan)entries.push({operation:'gh_project_item_create',validate:(name,raw)=>draftCreationPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan})});
+ const bridge=createApprovalDispatcher({entries,origin,now,maxPending:1});
  let consumed=false,attempts=0,latest=null,diagnostic='NOT_STARTED';const expiry=now()+300000;
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},
@@ -40,7 +52,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const operator=async(req,res)=>{
   if(!ownerRequest(req))return json(res,403,{error:'Owner-only private service'});
   if(req.method==='GET'&&req.url==='/'){res.statusCode=200;for(const [k,v] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':csp,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'publickey-credentials-create=(self), publickey-credentials-get=(self)'}))res.setHeader(k,v);return res.end(page);}
-  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope:draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition'});}
+  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope:target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition'});}
   if(req.url?.startsWith('/approval/')||req.url?.startsWith('/api/operator/review/'))return review(req,res);
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return json(res,403,{error:'Not an authorized operator request'});
   try{const v=await body(req);
