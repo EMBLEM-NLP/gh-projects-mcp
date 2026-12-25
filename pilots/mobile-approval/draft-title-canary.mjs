@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
+import {confirmDraftCreationAcknowledgement} from './draft-creation-receipt.mjs';
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const str=v=>typeof v==='string'&&v.length>0&&v.length<=4096;
 const deny=m=>{throw Error('Draft title canary denied: '+m)};
@@ -35,7 +36,7 @@ export function createPlannedApprovalBridge({origin,rpID,principal,audience,plan
  async function auth(fn,session){if(!same(await fn(session)))deny('authenticated caller required');return ctx;}
  const workflow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,
   resolveScope:async a=>{if(!same(a))deny('wrong caller');plan.validate(a.name,a.arguments);const s=await plan.read();if(!s.before)deny('operation precondition no longer matches');return{allowed:true,fingerprint:s.fingerprint};},
-  invoke:async(name,args)=>{plan.validate(name,args);if(await journal.claim(plan.intentKey)!==true)deny('already claimed');let ack=false,after=false;try{ack=(await writeOnce(name,args))?.ok===true;}catch{}try{after=(await plan.read()).after===true;}catch{}let verified=ack&&after;try{if(await journal.finish(plan.intentKey,verified?'verified':'uncertain')!==true)verified=false;}catch{verified=false;}return{status:verified?'verified':'uncertain',retryAllowed:false};}});
+  invoke:async(name,args)=>{plan.validate(name,args);if(await journal.claim(plan.intentKey)!==true)deny('already claimed');let ack=null,verified=false;try{ack=await writeOnce(name,args);}catch{}if(plan.operation==='gh_project_item_create'){try{verified=(await confirmDraftCreationAcknowledgement({ack,read:()=>plan.read()})).verified===true;}catch{}}else{let after=false;try{after=(await plan.read()).after===true;}catch{}verified=ack?.ok===true&&after;}try{if(await journal.finish(plan.intentKey,verified?'verified':'uncertain')!==true)verified=false;}catch{verified=false;}return{status:verified?'verified':'uncertain',retryAllowed:false};}});
  return Object.freeze({
   async request(session,n,a){const c=await auth(authenticateCaller,session);if(await journal.state(plan.intentKey)!==null)deny('already claimed');const r=await workflow.submit(c,n,plan.validate(n,a));return{...r,approvalUrl:origin+'/approval/'+r.id,mutated:false};},
   async review(session,id){const c=await auth(authenticateOperator,session);return{...workflow.review(c,id),display:plan.display};},
