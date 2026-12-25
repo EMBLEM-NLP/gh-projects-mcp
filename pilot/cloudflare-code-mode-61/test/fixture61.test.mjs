@@ -16,7 +16,8 @@ test('61 exact route names, full metadata, and embedded validation schemas match
  for(const t of contract.tools){
   const op=spec.paths['/ops/'+t.name].post;
   assert.equal(op.operationId,t.name);
-  assert.deepEqual(op['x-mcp-tool'],t);
+  assert.deepEqual(JSON.parse(op['x-mcp-tool-json']),t);
+  assert.deepEqual(op['x-mcp-tool'],{...t,inputSchema:embedSchema(t.inputSchema)});
   assert.deepEqual(op.requestBody.content['application/json'].schema,embedSchema(t.inputSchema));
   assert.equal(op['x-fixture-policy'],policy[t.name]);
  }

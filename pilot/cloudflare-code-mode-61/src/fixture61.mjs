@@ -100,7 +100,7 @@ export const spec={
  info:{title:'GH Projects private synthetic 61-route fixture',version:'0.2.0',description:'All routes are synthetic POST envelopes, not GitHub API methods. Seven routes can return an inert proposal; no mutations.'},
  paths:Object.fromEntries(manifest.tools.map(t=>['/ops/'+t.name,{post:{
   operationId:t.name,description:t.description+' | FIXTURE policy: '+policy[t.name],
-  'x-mcp-tool':t,'x-fixture-policy':policy[t.name],
+  'x-mcp-tool':{...t,inputSchema:embedSchema(t.inputSchema)},'x-mcp-tool-json':JSON.stringify(t),'x-fixture-policy':policy[t.name],
   requestBody:{required:true,content:{'application/json':{schema:embedSchema(t.inputSchema)}}},
   responses:{200:{description:'Synthetic typed response: fixture_read, proposal_required, blocked, capability_unavailable, invalid_input or scope_denied'}}
  }}]))

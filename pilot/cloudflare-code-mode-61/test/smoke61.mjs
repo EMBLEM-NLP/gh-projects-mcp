@@ -13,8 +13,8 @@ try{
  assert.deepEqual(names.sort(),contract.tools.map(t=>t.name).sort());
  // Chunked schema discovery avoids bounded output cap; verify schema metadata one operation at a time.
  for(const t of contract.tools){
- const schema=await invoke('search',`async () => (await codemode.spec()).paths[${JSON.stringify('/ops/'+t.name)}].post["x-mcp-tool"]`);
- assert.deepEqual(schema,t);
+ const metadata=await invoke('search',`async () => (await codemode.spec()).paths[${JSON.stringify('/ops/'+t.name)}].post["x-mcp-tool-json"]`);
+ assert.deepEqual(JSON.parse(metadata),t);
  }
  for(const t of contract.tools){
  const name=t.name,args=fixtureArgs[name]??sampleArgs(t.inputSchema);
