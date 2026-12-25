@@ -7,7 +7,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "test": "node --test test/fixture61.test.mjs",
+    "test": "node --test test/fixture61.test.mjs && node test/sdk-transcript-smoke.mjs",
     "smoke": "node test/smoke61.mjs",
     "dev": "wrangler dev --local --ip 127.0.0.1"
   },
