@@ -4,7 +4,15 @@
   "version": "1.9.0",
   "description": "Manage GitHub Projects v2, issues, pull requests, fields, items, views, sub-issues, and status updates through the shared gh-projects-mcp server.",
   "skills": [
-    "../skills/gh-project-manage/SKILL.md"
+    "../skills/gh-project-manage/SKILL.md",
+    "../skills/gh-project-code-mode-acceptance/SKILL.md",
+    "../skills/gh-project-exact-write/SKILL.md",
+    "../skills/gh-project-issue-lifecycle/SKILL.md",
+    "../skills/gh-project-okf-evidence/SKILL.md",
+    "../skills/gh-project-portfolio-reporting/SKILL.md",
+    "../skills/gh-project-read-audit/SKILL.md",
+    "../skills/gh-project-views-fields/SKILL.md",
+    "../skills/gh-project-workflow-governance/SKILL.md"
   ],
   "mcpServers": {
     "gh-projects": {

@@ -1,0 +1,17 @@
+---
+name: gh-project-views-fields
+description: Inspect and safely plan saved views, layouts, filters, visible fields, select options, iterations and reusable organization issue-field attachments.
+metadata:
+  version: 1.0.0
+---
+
+# GitHub Projects views and fields
+Read [router](../gh-project-manage/SKILL.md) and [exact write](../gh-project-exact-write/SKILL.md). A view is a configuration over the same Project items, not separate membership. Resolve Project, view and field IDs independently. A custom Project field differs from an organization issue field and its Project attachment wrapper.
+
+- `gh_project_view`, `gh_project_views_list`: require complete view list, visible fields, sorting and horizontal/vertical grouping; nested incompleteness is unknown. The candidate visible-fields cursor reader avoids a faulty count resolver; verify deployed revision before trusting it. Unreadable hierarchy is not known preserved.
+- `gh_project_field_list`, `gh_project_issue_fields`: read actual fields and option IDs, organization field attachment scope (user-owned capability unverified); `gh_project_snapshot`, `gh_project_item_list`, `gh_project_workflow_list`, `gh_status_update_list` establish full target and controls.
+- `gh_project_view_create`, `gh_project_view_edit`: native ordinary settings are name/layout/filter/ordered visible fields. Layout table/board/roadmap; validate filter against actual fields, empty filter clears it. Narrow fixture qualification of title-only rename does not confer live permission or broader settings. Exact gate rejects multi-step reapply/prune and browser groupBy; never silently apply partial creation. `gh_project_view_create_ordered` is distinct REST creation with ordered sort/group IDs; verify credentials and independent native readback. Existing-view sort/group ID edit and hierarchy unsupported. `gh_project_view_delete` destructive and locked until separately qualified; no effect on underlying items unless explicitly observed.
+- `gh_project_field_create`: unique name and exact type; select options or iteration config must match type. `gh_project_field_option_update`: full desired option list, preserve existing IDs, disambiguate renames, explicit qualified removal and affected assignments. `gh_project_iteration_configure`: exact period start/duration/title, no unreviewed overlap or assignment loss. `gh_project_issue_field_set`: attach/detach source field and wrapper IDs separately; confirm exact detach scope. `gh_project_field_delete`: destructive; built-ins cannot be deleted. All remain candidate or locked until separate live qualification.
+- Baseline independently complete before/after view membership, configuration/IDs/order, source field and assignment data, controls and relevant workflow effects. Bind exact operation/old-new/expected consequences, owner approval, one durable claim, one call, verified native acknowledgement. Readback exact native identity and collateral preservation; unknown configuration or uncertain ACK is terminal for the write. No automatic retry, fallback or bypass.
+
+[GraphQL Projects reference](https://docs.github.com/en/graphql/reference/projects), [REST Project views](https://docs.github.com/en/rest/projects/views), [Project view documentation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/managing-your-views). Report actual runtime, evidence and blockers.

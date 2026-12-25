@@ -1,7 +1,8 @@
 ---
 name: gh-project-manage
 description: Manage GitHub Projects v2 through gh-projects-mcp across Claude, Codex, and other MCP clients. Use for project boards, fields, items, views, issues, PRs, sub-issues, status updates, audits, prioritization, and github.com users/orgs project URLs.
-version: 1.9.0
+metadata:
+  version: 1.9.0
 ---
 
 # GitHub Projects Manager
@@ -43,6 +44,21 @@ Before publishing a generated Markdown report, run
 `npm run links:check -- report.md --repo owner/name` from the tooling checkout,
 using the actual file and repository. Correct diagnostics and review links manually
 for intent and accessibility. In chat without a shell, apply the same review by hand.
+
+## Specialist workflow skills
+
+Use the smallest matching specialist alongside this canonical policy. They share one 61-tool contract; none expands authority.
+
+- [gh-project-code-mode-acceptance](../gh-project-code-mode-acceptance/SKILL.md)
+- [gh-project-exact-write](../gh-project-exact-write/SKILL.md)
+- [gh-project-issue-lifecycle](../gh-project-issue-lifecycle/SKILL.md)
+- [gh-project-okf-evidence](../gh-project-okf-evidence/SKILL.md)
+- [gh-project-portfolio-reporting](../gh-project-portfolio-reporting/SKILL.md)
+- [gh-project-read-audit](../gh-project-read-audit/SKILL.md)
+- [gh-project-views-fields](../gh-project-views-fields/SKILL.md)
+- [gh-project-workflow-governance](../gh-project-workflow-governance/SKILL.md)
+
+The [workflow catalog](../../contracts/skill-workflows.json) and [disabled event-hook proposal](../../contracts/events-hooks.proposal.json) are offline metadata, not active subscriptions. `gh-projects skills`, `gh-projects skill NAME` and `gh-projects hooks` inspect them without contacting GitHub. The existing `gh-projects call` remains the shared CLI; no separate privileged CLI or event-driven mutation is introduced.
 
 ## Preflight
 
