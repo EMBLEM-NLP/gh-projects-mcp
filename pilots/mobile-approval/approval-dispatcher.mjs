@@ -5,7 +5,7 @@ const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{16,128}$/.test(s);
 export function createApprovalDispatcher({entries,origin,now=Date.now,maxPending=32,maxTtlMs=180000}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||u.origin!==origin||!Array.isArray(entries)||!entries.length||entries.length>40||!Number.isSafeInteger(maxPending)||maxPending<1||!Number.isSafeInteger(maxTtlMs)||maxTtlMs<1||maxTtlMs>180000)reject('invalid host configuration');
- const routes=new Map(),byOperation=new Map();let inflight=0;
+ const routes=new Map(),byOperation=new Map();let inflight=0,deciding=false;
  for(const {operation,validate,bridge} of entries){
   if(typeof operation!=='string'||!/^gh_[a-z_]+$/.test(operation)||typeof validate!=='function'||![bridge?.request,bridge?.review,bridge?.decide].every(f=>typeof f==='function'))reject('invalid entry');
   const group=byOperation.get(operation)??[];group.push(Object.freeze({validate,bridge}));byOperation.set(operation,group);
@@ -30,11 +30,15 @@ export function createApprovalDispatcher({entries,origin,now=Date.now,maxPending
   },
   async review(session,id){return route(id).bridge.review(session,id);},
   async decide(session,id,value){
-   const record=route(id);
-   // The bridge alone authenticates operator and atomically consumes approval.
-   const result=await record.bridge.decide(session,id,value);
-   if(routes.get(id)===record)routes.delete(id);
-   return result;
+   if(deciding)reject('another operator decision is in progress');
+   const record=route(id);deciding=true;
+   try{
+    // The bridge authenticates the operator and atomically consumes approval.
+    // Serial decisions prevent two independent before-state checks overlapping.
+    const result=await record.bridge.decide(session,id,value);
+    if(routes.get(id)===record)routes.delete(id);
+    return result;
+   }finally{deciding=false;}
   }
  });
 }
