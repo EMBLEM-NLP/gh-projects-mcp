@@ -1,0 +1,26 @@
+# Private mobile approval pilot (review candidate)
+ 
+The Mac remains the private GitHub Projects host. Dot's current connector remains read-only until this pilot is integrated and independently accepted. The phone can eventually open a private owner-only HTTPS review from a Dot message; it must not need a Mac Terminal interaction per write. This is not a native ChatGPT approval card or a deployed mobile site.
+ 
+## Source boundaries
+ 
+- `workflow.mjs`: exact challenge registry integrated with a pinned SimpleWebAuthn library interface, enrolled owner credential lookup and atomic counter update; the operator reviews an exact proposal before signing. Deny consumes the challenge; no automatic retry or live change.
+- `operator-routes.mjs` and `review.html`: authenticated review/decision handler and responsive passkey UI. Requires a trusted session callback; binds POST to exact origin, blocks cross-origin requests and frames, sets no-store and a restrictive content security policy. The opaque review ID is not authentication.
+- `enrollment.mjs`: enrollment starts only with an independently authorized one-time owner grant; validates origin, RP ID and user verification, and requires a trusted store that refuses unapproved overwrites.
+- No real credential, GitHub token, signing private key, approval service, public listener, or added MCP write route. The package does not contain a runnable production server.
+ 
+## Deployment gates
+ 
+1. Select and separately authorize a private HTTPS origin reachable by the owner's mobile device (private VPN and authenticated HTTPS is one option; do not expose the approval service directly to the Internet). Confirm device connectivity, actual TLS certificate, RP ID and owner-session integration. No sign-in link is a credential.
+2. Wire a trusted source of authenticated caller principal/audience for the existing Mac bridge. A shared-tunnel identity is not a per-user assertion. If identity cannot be verified, fail closed.
+3. Wire the credential database, atomic counter update, authenticated operator sessions, and administrative enrollment grant. Obtain owner approval before provisioning a real passkey; test revocation, expiry, recovery and session separation.
+4. Connect the exact seven-operation preparation and backend invocation through the gate, with an authenticated review lookup and decision path. Keep existing 33 denied operations locked. Preserve the 61-name contract until a reviewed migration; no native approval proof is assumed.
+5. Verify the mobile UI on actual hardware, user-confirmed deny and allow-once, independent GitHub readback of a disposable draft, concurrent and stale approvals, uncertain acknowledgement and rollback. Never treat a valid signature from a synthetic credential or a host annotation as production authorization.
+ 
+## Test
+ 
+`npm ci --ignore-scripts --no-audit --no-fund && npm test`
+ 
+13 local pilot tests cover real WebAuthn library verification using synthetic signed authenticator responses/attestation, expiry, replay, scope, counter-store failure, route authentication/CSRF restrictions and enrollment denial. These are cryptographic fixtures, not a human passkey ceremony, native Dot card, live backend, actual private HTTPS deployment or browser-device proof. The separate authorization gate has 19 existing tests.
+ 
+Sources: [SimpleWebAuthn server](https://simplewebauthn.dev/docs/packages/server), [custom challenges](https://simplewebauthn.dev/docs/advanced/server/custom-challenges), [passkeys](https://simplewebauthn.dev/docs/advanced/passkeys).

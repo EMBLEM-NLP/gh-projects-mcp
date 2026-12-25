@@ -1,0 +1,1 @@
+{"name":"gh-projects-mobile-approval-pilot","private":true,"type":"module","scripts":{"test":"node --test"},"dependencies":{"@simplewebauthn/server":"14.1.0"},"devDependencies":{"@levischuck/tiny-cbor":"0.2.13"}}
