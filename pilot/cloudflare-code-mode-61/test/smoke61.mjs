@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import {contract,fixtureArgs,policy,sampleArgs} from '../src/fixture61.mjs';
+import {contract,fixtureArgs,policy,sampleArgs,embedSchema} from '../src/fixture61.mjs';
 const endpoint=new URL(process.env.FIXTURE_MCP_URL??'http://127.0.0.1:8798/mcp');
 assert(['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname));
 const client=new Client({name:'fixture61-smoke',version:'0.2.0'});
@@ -13,8 +13,10 @@ try{
  assert.deepEqual(names.sort(),contract.tools.map(t=>t.name).sort());
  // Chunked schema discovery avoids bounded output cap; verify schema metadata one operation at a time.
  for(const t of contract.tools){
- const metadata=await invoke('search',`async () => (await codemode.spec()).paths[${JSON.stringify('/ops/'+t.name)}].post["x-mcp-tool-json"]`);
- assert.deepEqual(JSON.parse(metadata),t);
+ const metadata=await invoke('search',`async () => {const op=(await codemode.spec()).paths[${JSON.stringify('/ops/'+t.name)}].post;return {exact:op["x-mcp-tool-json"],resolved:op.requestBody.content["application/json"].schema};}`);
+ assert.equal(typeof metadata.exact,'string');
+ assert.deepEqual(JSON.parse(metadata.exact),t);
+ assert.deepEqual(metadata.resolved,embedSchema(t.inputSchema));
  }
  for(const t of contract.tools){
  const name=t.name,args=fixtureArgs[name]??sampleArgs(t.inputSchema);
