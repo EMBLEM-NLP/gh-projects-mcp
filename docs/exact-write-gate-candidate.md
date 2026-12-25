@@ -7,3 +7,9 @@ The challenge is bound to a unique instance/id, time, caller, audience, full nor
 Acceptance before restoring live writes: (1) obtain a verifiable host receipt through a documented trusted transport, or use an explicitly operator-controlled approval surface; (2) verify the host binding, denial, altered payload, principal/audience mismatch, expiry and replay against the same exact build through each intended client; (3) independently read back a disposable live write; (4) perform reviewed release and rollback. Do not register any write-capable route until that integration exists.
 
 Test: `node --test test/exact-write-gate.test.mjs`.
+
+## Optional independent operator verifier
+
+`lib/operator-decision-verifier.mjs` validates Ed25519 approval receipts locally using explicitly configured public keys bound to one authenticated principal and audience. Signed fields include the unique challenge id, process instance, action digest, exact caller, decision and time window. The module never signs. The companion tests generate disposable in-memory key pairs; do not provision production keys in this repository or provide a signing key or approval endpoint to the model. A real issuer must be independently controlled and authenticate the human approver, display the exact challenge, and sign approval only on that person's specific affirmative action. An otherwise valid signature is not proof of human approval unless the issuer enforces that. Do not call this the native ChatGPT or Codex approval path; no documented verifiable tunneled native receipt was established in the reviewed OpenAI plugin/tunnel guides.
+
+See [OpenAI custom MCP server](https://developers.openai.com/api/docs/guides/custom-mcp-server) and [server authorization guidance](https://developers.openai.com/plugins/build/mcp-server). A conversation-remembered approval may affect host behavior; the server must still enforce authorization independently.
