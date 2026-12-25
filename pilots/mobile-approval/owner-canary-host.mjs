@@ -20,7 +20,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0&&s.length<=1024;
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(hash(a),hash(b));
 async function body(req){let size=0,buf=[];for await(const x of req){size+=Buffer.byteLength(x);if(size>32768)throw Error('body too large');buf.push(Buffer.from(x));}const v=JSON.parse(Buffer.concat(buf).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('bad body');return v;}
 const json=(res,status,v)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(v));};
-export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
+export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||origin!==u.origin||!u.hostname.endsWith('.ts.net')||![ownerLogin,principal,audience,connectorHost,connectorSecret,grant].every(nonempty)||!(/^[A-Za-z0-9_-]{43}$/.test(connectorSecret))||!(/^[A-Za-z0-9_-]{32}$/.test(grant)))throw Error('explicit private connector and per-launch enrollment grant required');
  if(![credentialStore?.getCredential,credentialStore?.commitCounter,credentialStore?.storeCredential].every(x=>typeof x==='function'))throw Error('durable operator store required');
@@ -28,7 +28,8 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  // A connector principal identifies the explicitly configured private service
  // instance, not the individual human or the remote ChatGPT/Codex client.
  const ownerRequest=req=>loopback(req.socket?.remoteAddress)&&req.headers.host===u.host&&req.headers['tailscale-user-login']===ownerLogin?ctx:null;
- if((!target&&!draftCreationPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
+ if((!target&&!draftCreationPlan&&!membershipAddPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
+ if(membershipAddPlan&&(membershipAddPlan.operation!=='gh_project_item_add'||!(/^[a-f0-9]{64}$/.test(membershipAddPlan.intentKey))||![membershipAddPlan.validate,membershipAddPlan.read,membershipAddPlan.decodeAcknowledgement,membershipAddPlan.confirmAcknowledgement].every(f=>typeof f==='function')))throw Error('trusted fixed membership plan required');
  const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
   getCredential:c=>credentialStore.getCredential(c),commitCounter:(c,id,old,next)=>credentialStore.commitCounter(c,id,old,next),
@@ -43,7 +44,9 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
   },bridge:createStatusApprovalBridge({...bridgeConfig,target,readCurrent:createCanaryStatusReader({target,callRead})})});
  }
  if(draftCreationPlan)entries.push({operation:'gh_project_item_create',validate:(name,raw)=>draftCreationPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan})});
+ if(membershipAddPlan)entries.push({operation:'gh_project_item_add',validate:(name,raw)=>membershipAddPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:membershipAddPlan})});
  const bridge=createApprovalDispatcher({entries,origin,now,maxPending:1});
+ const scope=membershipAddPlan?(entries.length===1?'one fixed exact project membership addition':entries.length+' fixed canaries, one pending review at a time'):target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition';
  let consumed=false,attempts=0,latest=null,diagnostic='NOT_STARTED';const expiry=now()+300000;
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},
@@ -52,7 +55,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const operator=async(req,res)=>{
   if(!ownerRequest(req))return json(res,403,{error:'Owner-only private service'});
   if(req.method==='GET'&&req.url==='/'){res.statusCode=200;for(const [k,v] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':csp,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'publickey-credentials-create=(self), publickey-credentials-get=(self)'}))res.setHeader(k,v);return res.end(page);}
-  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope:target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition'});}
+  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope});}
   if(req.url?.startsWith('/approval/')||req.url?.startsWith('/api/operator/review/'))return review(req,res);
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return json(res,403,{error:'Not an authorized operator request'});
   try{const v=await body(req);
