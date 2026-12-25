@@ -32,7 +32,7 @@ export function createDraftTitlePlan({target,callRead}={}){
 }
 export function createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,authenticateCaller,authenticateOperator,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=180000,enableOfflineConversion=false}={}){
  if(!str(principal)||!str(audience)||![plan?.validate,plan?.read,journal?.claim,journal?.finish,journal?.state,authenticateCaller,authenticateOperator,writeOnce].every(f=>typeof f==='function'))deny('trusted host configuration required');
- const membership=plan.operation==='gh_project_item_add'||plan.operation==='gh_project_draft_convert';
+ const membership=plan.operation==='gh_project_item_add'||plan.operation==='gh_project_draft_convert'||plan.operation==='gh_project_item_move';
  if(membership&&![plan.decodeAcknowledgement,plan.confirmAcknowledgement].every(f=>typeof f==='function'))deny('operation-specific acknowledgement callbacks required');
  if(typeof enableOfflineConversion!=='boolean'||enableOfflineConversion&&plan.operation!=='gh_project_draft_convert')deny('offline conversion requires an exact conversion plan');
  const offlineCandidateOperation=enableOfflineConversion?'gh_project_draft_convert':undefined;
