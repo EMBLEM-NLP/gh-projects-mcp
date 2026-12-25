@@ -17,6 +17,9 @@ test('deterministic 71-concept bundle has complete manifest, native source links
   assert.deepEqual([m.toolCount,m.skillCount,m.agentCount,m.conceptCount],[61,9,1,71]);
   assert.equal(m.evidenceTier,'source-documentation-only');
   assert.equal(m.files.length,72);
+  assert.match(files['skills/gh-project-exact-write.md'], /## Canonical instructions[\s\S]*durably claim/);
+  assert.match(files['tools/gh_project_item_edit.md'], /## Tool contract/);
+  assert.match(files['skills/gh-project-read-audit.md'], /\]\(gh-project-manage\.md\)/);
   assert.equal(Object.keys(files).length,73);
   for(const record of m.files) {
     assert.equal(hash(files[record.path]),record.sha256);
