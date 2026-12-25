@@ -8,7 +8,7 @@ try{
  if(!window.isSecureContext||!window.PublicKeyCredential||!(/^[0-9a-f-]{36}$/i.test(id)))throw Error('Verified HTTPS approval session required.');
  const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error('Review unavailable or expired.');
  const v=await r.json();
- if(v.display)document.getElementById('summary').textContent='Project '+v.display.owner+' #'+v.display.projectNumber+' · '+v.display.draftTitle+' · '+v.display.currentStatus+' → '+v.display.requestedStatus;
+ if(v.display){const x=v.display;const detail=x.newDraft?'Create draft issue: '+x.newDraft:x.requestedTitle?'Edit draft title: '+x.requestedTitle:x.draftTitle+' · '+x.currentStatus+' → '+x.requestedStatus;document.getElementById('summary').textContent='Project '+x.owner+' #'+x.projectNumber+' · '+detail;}
  d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(v.expiresAt).toISOString()},null,2);
  approve.disabled=deny.disabled=false;
  async function choose(decision){

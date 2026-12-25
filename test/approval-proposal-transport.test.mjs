@@ -14,3 +14,12 @@ async function fixture(t,authorized){
 }
 test('actual MCP client discovers 61 tools; reads remain protected and proposal returns review only',async t=>{const f=await fixture(t,true);const d=await f.client.listTools();assert.equal(d.tools.length,61);assert.equal(d.tools.find(x=>x.name==='gh_project_item_edit').annotations.readOnlyHint,false);await f.client.callTool({name:'gh_project_list',arguments:{owner:'fixture'}});const r=await f.client.callTool({name:'gh_project_item_edit',arguments:args});const v=JSON.parse(r.content[0].text);assert.equal(v.mutated,false);assert.equal(v.requiresIndependentOwnerApproval,true);assert.equal(v.status,'awaiting-operator-review');assert.deepEqual(f.calls,['gh_project_list','proposal']);await assert.rejects(f.client.callTool({name:'gh_project_view_edit',arguments:{}}));assert.deepEqual(f.calls,['gh_project_list','proposal']);});
 test('unverified transport cannot establish a proposal using client arguments or approval flags',async t=>{const f=await fixture(t,false);await assert.rejects(f.client.callTool({name:'gh_project_item_edit',arguments:{...args,principal:'owner',approval:true}}));assert.deepEqual(f.calls,[]);await f.client.callTool({name:'gh_project_list',arguments:{owner:'fixture'}});assert.deepEqual(f.calls,['gh_project_list']);});
+
+test('fixed draft creation mode exposes only proposals and retains status lock',async()=>{
+ const exact={owner:'fixture',number:22,title:'Draft',body:'Body'},calls=[];
+ const s=createApprovalProposalSurface({protectedTools:tools,protectedRead:async()=>({}),authenticatedSession:async()=>({}),proposalOperation:'gh_project_item_create',bridge:{request:async(_session,name,a)=>{calls.push(name);assert.deepEqual(a,exact);return{status:'awaiting-operator-review',approvalUrl:'https://approval.example.test/approval/create',expiresAt:123,mutated:false};}}});
+ assert.equal(s.listTools().tools.length,61);assert.equal(s.listTools().tools.find(x=>x.name==='gh_project_item_create').annotations.readOnlyHint,false);
+ await assert.rejects(s.call({name:'gh_project_item_edit',arguments:args},{}));
+ const r=await s.call({name:'gh_project_item_create',arguments:exact},{});assert.equal(JSON.parse(r.content[0].text).mutated,false);assert.deepEqual(calls,['gh_project_item_create']);
+ assert.throws(()=>createApprovalProposalSurface({protectedTools:tools,protectedRead:async()=>({}),authenticatedSession:async()=>({}),proposalOperation:'gh_project_delete',bridge:{request:async()=>({})}}));
+});

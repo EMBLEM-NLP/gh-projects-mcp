@@ -59,5 +59,5 @@ export async function createDraftCreationPlan({target,callRead}={}){
   }
   return {before:equal(base,result),after,fingerprint,createdItemId:after?newRows[0].snapshot.id:null};
  }
- return Object.freeze({intentKey,display,validate,read});
+ return Object.freeze({operation,intentKey,display,validate,read});
 }

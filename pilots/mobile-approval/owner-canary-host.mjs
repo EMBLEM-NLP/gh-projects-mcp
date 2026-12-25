@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {generateAuthenticationOptions,verifyAuthenticationResponse,generateRegistrationOptions,verifyRegistrationResponse} from '@simplewebauthn/server';
 import {createPasskeyEnrollment} from './enrollment.mjs';
 import {createStatusApprovalBridge} from './bridge-canary.mjs';
+import {createPlannedApprovalBridge} from './draft-title-canary.mjs';
 import {createCanaryStatusReader} from './canary-status-reader.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
@@ -17,7 +18,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0&&s.length<=1024;
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(hash(a),hash(b));
 async function body(req){let size=0,buf=[];for await(const x of req){size+=Buffer.byteLength(x);if(size>32768)throw Error('body too large');buf.push(Buffer.from(x));}const v=JSON.parse(Buffer.concat(buf).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('bad body');return v;}
 const json=(res,status,v)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(v));};
-export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
+export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||origin!==u.origin||!u.hostname.endsWith('.ts.net')||![ownerLogin,principal,audience,connectorHost,connectorSecret,grant].every(nonempty)||!(/^[A-Za-z0-9_-]{43}$/.test(connectorSecret))||!(/^[A-Za-z0-9_-]{32}$/.test(grant)))throw Error('explicit private connector and per-launch enrollment grant required');
  if(![credentialStore?.getCredential,credentialStore?.commitCounter,credentialStore?.storeCredential].every(x=>typeof x==='function'))throw Error('durable operator store required');
@@ -25,10 +26,12 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  // A connector principal identifies the explicitly configured private service
  // instance, not the individual human or the remote ChatGPT/Codex client.
  const ownerRequest=req=>loopback(req.socket?.remoteAddress)&&req.headers.host===u.host&&req.headers['tailscale-user-login']===ownerLogin?ctx:null;
- const bridge=createStatusApprovalBridge({origin,rpID:u.hostname,principal,audience,target,journal,now,ttlMs:180000,
+ if(draftCreationPlan&&(target||draftCreationPlan.operation!=='gh_project_item_create'))throw Error('exactly one trusted canary mode required');
+ const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
   getCredential:c=>credentialStore.getCredential(c),commitCounter:(c,id,old,next)=>credentialStore.commitCounter(c,id,old,next),
-  generateAuthenticationOptions,verifyAuthenticationResponse,readCurrent:createCanaryStatusReader({target,callRead}),writeOnce});
+  generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce};
+ const bridge=draftCreationPlan?createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan}):createStatusApprovalBridge({...bridgeConfig,target,readCurrent:createCanaryStatusReader({target,callRead})});
  let consumed=false,attempts=0,latest=null,diagnostic='NOT_STARTED';const expiry=now()+300000;
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},
@@ -37,7 +40,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const operator=async(req,res)=>{
   if(!ownerRequest(req))return json(res,403,{error:'Owner-only private service'});
   if(req.method==='GET'&&req.url==='/'){res.statusCode=200;for(const [k,v] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':csp,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'publickey-credentials-create=(self), publickey-credentials-get=(self)'}))res.setHeader(k,v);return res.end(page);}
-  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope:'one fixed disposable status transition'});}
+  if(req.method==='GET'&&req.url==='/api/canary/status'){let pending=null;if(latest)try{await bridge.review(ctx,latest.id);pending=latest.approvalUrl;}catch{}return json(res,200,{enrolled:!!await credentialStore.getCredential(ctx),pending,diagnostic,scope:draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition'});}
   if(req.url?.startsWith('/approval/')||req.url?.startsWith('/api/operator/review/'))return review(req,res);
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return json(res,403,{error:'Not an authorized operator request'});
   try{const v=await body(req);

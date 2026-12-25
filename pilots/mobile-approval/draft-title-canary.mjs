@@ -29,12 +29,12 @@ export function createDraftTitlePlan({target,callRead}={}){
  }
  return Object.freeze({intentKey,display,validate,read});
 }
-export function createDraftTitleApprovalBridge({origin,rpID,principal,audience,plan,journal,authenticateCaller,authenticateOperator,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=180000}={}){
+export function createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,authenticateCaller,authenticateOperator,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=180000}={}){
  if(!str(principal)||!str(audience)||![plan?.validate,plan?.read,journal?.claim,journal?.finish,journal?.state,authenticateCaller,authenticateOperator,writeOnce].every(f=>typeof f==='function'))deny('trusted host configuration required');
  const ctx=Object.freeze({principal,audience}),same=c=>c?.principal===principal&&c?.audience===audience;
  async function auth(fn,session){if(!same(await fn(session)))deny('authenticated caller required');return ctx;}
  const workflow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,
-  resolveScope:async a=>{if(!same(a))deny('wrong caller');plan.validate(a.name,a.arguments);const s=await plan.read();if(!s.before)deny('old title not current');return{allowed:true,fingerprint:s.fingerprint};},
+  resolveScope:async a=>{if(!same(a))deny('wrong caller');plan.validate(a.name,a.arguments);const s=await plan.read();if(!s.before)deny('operation precondition no longer matches');return{allowed:true,fingerprint:s.fingerprint};},
   invoke:async(name,args)=>{plan.validate(name,args);if(await journal.claim(plan.intentKey)!==true)deny('already claimed');let ack=false,after=false;try{ack=(await writeOnce(name,args))?.ok===true;}catch{}try{after=(await plan.read()).after===true;}catch{}let verified=ack&&after;try{if(await journal.finish(plan.intentKey,verified?'verified':'uncertain')!==true)verified=false;}catch{verified=false;}return{status:verified?'verified':'uncertain',retryAllowed:false};}});
  return Object.freeze({
   async request(session,n,a){const c=await auth(authenticateCaller,session);if(await journal.state(plan.intentKey)!==null)deny('already claimed');const r=await workflow.submit(c,n,plan.validate(n,a));return{...r,approvalUrl:origin+'/approval/'+r.id,mutated:false};},
@@ -42,4 +42,5 @@ export function createDraftTitleApprovalBridge({origin,rpID,principal,audience,p
   async decide(session,id,v){const c=await auth(authenticateOperator,session);const r=await workflow.decide(c,id,v);return r.status==='denied'?r:{status:r.result.status==='verified'?'executed':'uncertain',retryAllowed:false};}
  });
 }
+export const createDraftTitleApprovalBridge=createPlannedApprovalBridge;
 export const hashDraftBody=hash;
