@@ -26,6 +26,7 @@ export function createOperatorReviewHandler({origin,workflow,authenticateOperato
  if(u.protocol!=='https:'||u.origin!==origin||typeof authenticateOperator!=='function'||typeof workflow?.review!=='function'||typeof workflow?.decide!=='function')throw Error('HTTPS and trusted operator session integration required');
  return async(req,res)=>{
   headers(res);
+  let authenticatedDecisionRequest=false,authenticatedReadRequest=false;
   try{
    if(req.headers.host!==u.host)return reply(res,421,{error:'Wrong host'});
    if(req.url?.includes('?'))return reply(res,404,{error:'Not found'});
@@ -34,16 +35,24 @@ export function createOperatorReviewHandler({origin,workflow,authenticateOperato
    if(!page&&!api)return reply(res,404,{error:'Not found'});
    const context=await authenticateOperator(req); // trusted callback; never request body
    if(!context?.principal||!context?.audience)return reply(res,401,{error:'Authentication required'});
-   if(page&&req.method==='GET'){await workflow.review(context,page[1]);return reply(res,200,ui,true)}
-   if(api&&!api[2]&&req.method==='GET'){const v=await workflow.review(context,api[1]);onDiagnostic('REVIEW_LOADED');return reply(res,200,v);}
+   if(page&&req.method==='GET'){authenticatedReadRequest=true;await workflow.review(context,page[1]);return reply(res,200,ui,true)}
+   if(api&&!api[2]&&req.method==='GET'){authenticatedReadRequest=true;const v=await workflow.review(context,api[1]);return reply(res,200,v);}
    if(api?.[2]&&req.method==='POST'){
     if(req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return reply(res,403,{error:'Invalid origin or request type'});
+    authenticatedDecisionRequest=true;
     const body=await readBody(req);onDiagnostic(body.decision==='deny'?'DECISION_DENY_RECEIVED':body.decision==='approve'?'DECISION_APPROVE_RECEIVED':'DECISION_INVALID');
     const receipt=await workflow.decide(context,api[1],body);onDiagnostic(receipt.status==='denied'?'DECISION_DENIED':receipt.status==='executed'?'DECISION_EXECUTED':receipt.status==='uncertain'?'DECISION_UNCERTAIN':'DECISION_UNKNOWN');
     // Never expose raw backend data, credentials, or arbitrary HTML.
     return reply(res,200,{status:receipt.status});
    }
    return reply(res,405,{error:'Method not allowed'});
-  }catch{onDiagnostic('REVIEW_OR_DECISION_NOT_CONFIRMED');return reply(res,409,{error:'Review unavailable or decision not confirmed. Do not retry.',diagnostic:'REVIEW_OR_DECISION_NOT_CONFIRMED'})}
+  }catch{
+   // Read-only review navigation is not an approval attempt. A stale bookmark,
+   // expired review, or concurrent GET may fail but must never replace the
+   // authoritative prepare/decision diagnostic (especially an uncertain POST).
+   if(authenticatedReadRequest)return reply(res,409,{error:'Review unavailable or expired. This read-only request submitted no decision.',diagnostic:'REVIEW_READ_UNAVAILABLE'});
+   if(authenticatedDecisionRequest){onDiagnostic('REVIEW_OR_DECISION_NOT_CONFIRMED');return reply(res,409,{error:'Decision not confirmed. Do not retry.',diagnostic:'REVIEW_OR_DECISION_NOT_CONFIRMED'});}
+   return reply(res,409,{error:'Request not confirmed. No decision submitted by this route.'});
+  }
  };
 }

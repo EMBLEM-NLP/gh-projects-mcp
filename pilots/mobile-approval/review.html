@@ -33,6 +33,7 @@ try{
  const v=await r.json();
  const expiresAt=typeof v.expiresAt==='number'?v.expiresAt:Date.parse(v.expiresAt);
  if(!Number.isFinite(expiresAt)||Date.now()>=expiresAt){status.textContent='Review expired or has an invalid expiry. No decision sent from this page. Check owner-service status before requesting a fresh review.';throw Error('expiry');}
+ let assignmentDisplayVerified=v.name!=='gh_issue_edit';
  if(v.display){
   const x=v.display,operation=v.name??x.operation;
   const present=v=>typeof v==='string'&&v.trim().length>0;
@@ -44,6 +45,9 @@ try{
     const kind=/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/.test(x.url)?'issue':/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/.test(x.url)?'pull request':'project item';
     detail='Add existing '+kind+': '+x.title+' ('+x.url+')';
    }else if(operation==='gh_label_ensure'&&present(x.newLabel?.name)&&present(x.repository))detail='Create one unassigned label: '+x.newLabel.name+' in '+x.repository;
+   else if(operation==='gh_issue_edit'&&x.operation===operation&&present(x.owner)&&Number.isSafeInteger(number)&&number>0&&x.issueNumber===3&&present(x.issueTitle)&&/^I_[A-Za-z0-9_-]+$/.test(x.issueId)&&x.repository===x.owner+'/project-canary'&&x.issueUrl==='https://github.com/'+x.repository+'/issues/'+x.issueNumber&&/^LA_[A-Za-z0-9_-]+$/.test(x.label?.id)&&x.label.name==='canary-label-qualification-v1'&&x.label.color==='84b6eb'&&x.label.description==='Disposable label creation qualification fixture.'&&Array.isArray(x.oldLabels)&&x.oldLabels.length===0&&Array.isArray(x.newLabels)&&x.newLabels.length===1&&x.newLabels[0]?.name===x.label.name&&x.newLabels[0]?.id===x.label.id&&v.arguments&&Object.keys(v.arguments).sort().join(',')==='labels,number,owner,repo'&&v.arguments.owner===x.owner&&v.arguments.repo==='project-canary'&&v.arguments.number===x.issueNumber&&Array.isArray(v.arguments.labels)&&v.arguments.labels.length===1&&v.arguments.labels[0]===x.label.name){
+    detail='Add one label to issue #'+x.issueNumber+': '+x.issueTitle+' → '+x.label.name;assignmentDisplayVerified=true;
+   }
    else if(operation==='gh_project_draft_convert'&&present(x.title)&&present(x.destination))detail='Convert one draft issue: '+x.title+' → '+x.destination;
    else if(operation==='gh_project_view_edit'&&Number.isSafeInteger(x.viewNumber)&&x.viewNumber>0&&present(x.oldName)&&present(x.newName))detail='Rename saved view #'+x.viewNumber+': '+x.oldName+' → '+x.newName;
    else if(operation==='gh_project_item_create'&&present(x.newDraft))detail='Create draft issue: '+x.newDraft;
@@ -53,6 +57,7 @@ try{
   document.getElementById('summary').textContent=prefix+detail;
  }
  d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(expiresAt).toISOString()},null,2);
+ if(!assignmentDisplayVerified)throw Error('Label assignment display not confirmed.');
  status.textContent='Review ready. Expires at '+new Date(expiresAt).toLocaleTimeString()+'. No decision sent from this page.';
  phase='ready';approve.disabled=deny.disabled=false;
  function countdown(){

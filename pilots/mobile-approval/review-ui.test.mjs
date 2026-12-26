@@ -102,3 +102,14 @@ test('expiry during passkey is irreversible locally even if wall clock rolls bac
  release();await pending;assert.match(f.els.status.textContent,/Review expired.*No decision sent/);assert.equal(f.calls.length,1);assert.equal(f.calls[0].options.redirect,'error');
  assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);
 });
+
+test('actual exact label assignment review headline and full identity without accidental decision',async()=>{
+ const label={id:'LA_FIXTURE',name:'canary-label-qualification-v1',color:'84b6eb',description:'Disposable label creation qualification fixture.'};
+ const display={operation:'gh_issue_edit',owner:'FIXTURE',number:22,repository:'FIXTURE/project-canary',issueNumber:3,issueId:'I_FIXTURE',issueTitle:'Disposable issue',issueUrl:'https://github.com/FIXTURE/project-canary/issues/3',oldLabels:[],newLabels:[{id:label.id,name:label.name}],label};
+ const args={owner:'FIXTURE',repo:'project-canary',number:3,labels:[label.name]};
+ const f=await fixture({operation:'gh_issue_edit',display,args});
+ assert.equal(f.els.summary.textContent,'Project FIXTURE #22 · Add one label to issue #3: Disposable issue → canary-label-qualification-v1');
+ assert.deepEqual(JSON.parse(f.els.details.textContent).arguments,args);assert.equal(f.calls.length,1);assert.equal(f.els.approve.disabled,false);
+ const bad=await fixture({operation:'gh_issue_edit',display,args:{...args,number:2}});assert.match(bad.els.summary.textContent,/Review the exact action/);assert.equal(bad.calls.length,1);assert.equal(bad.els.approve.disabled,true);assert.equal(bad.els.deny.disabled,true);assert.match(bad.els.status.textContent,/Review not ready/);
+ for(const variation of [{display:undefined,args},{display:{...display,label:{...label,color:'ffffff'}},args},{display,args:{...args,removeLabels:['bug']}},{display,args:{...args,repo:'other'}}]){const invalid=await fixture({operation:'gh_issue_edit',...variation});assert.equal(invalid.calls.length,1);assert.equal(invalid.els.approve.disabled,true);assert.match(invalid.els.status.textContent,/Review not ready/);}
+});

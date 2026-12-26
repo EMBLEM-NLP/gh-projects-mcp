@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generateKeyPairSync,createPublicKey,sign,verify,createHash,randomBytes} from 'node:crypto';
-import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs';import vm from 'node:vm';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {Readable} from 'node:stream';import {encodeCBOR} from '@levischuck/tiny-cbor';import {createOwnerCanaryHost} from './owner-canary-host.mjs';
 import {readProjectItemFieldValues,readProjectItems} from '../../lib/project-reads.mjs';
 import {GhCliBackend,GitHubApiBackend} from '../../lib/github-backend.mjs';
@@ -274,8 +274,60 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
   return;
  }
  assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'})).code,409);
+ const obsoleteA=r.id;
  r=await prepare('date-2');review=(await call('operator','/api/operator/review/'+r.id)).data;assert.equal(review.display.projectId,secondTarget.projectId);
- assert.equal((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:await signed(review)})).data.status,'executed');
+ const pendingB=r.id,statusPath='/api/canary/status',before=(await call('operator',statusPath)).data;
+ assert.notEqual(obsoleteA,pendingB);assert.equal(before.pending,r.approvalUrl);assert.equal(before.diagnostic,'REVIEW_PREPARED');
+ const journalBefore=await Promise.all(plans.map(p=>journal.state(p.datePlan.intentKey)));assert.deepEqual(journalBefore,['verified',null]);
+ // Two independent tabs: A's consumed link is stale while B is genuinely pending.
+ for(const stalePath of ['/approval/'+obsoleteA,'/api/operator/review/'+obsoleteA]){
+  const stale=await call('operator',stalePath);assert.equal(stale.code,409);assert.equal(stale.data.diagnostic,'REVIEW_READ_UNAVAILABLE');
+  assert.deepEqual((await call('operator',statusPath)).data,before);
+  assert.deepEqual(await Promise.all(plans.map(p=>journal.state(p.datePlan.intentKey))),journalBefore);
+ }
+ const ownerCode=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8').match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+ const reviewCode=readFileSync(new URL('./review.html',import.meta.url),'utf8').match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+ const element=()=>({textContent:'',hidden:true,disabled:true,href:'',children:[],events:{},addEventListener(n,f){this.events[n]=f},removeAttribute(n){this[n]=''},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
+ let tabClock=clock,seq=0;class TabDate extends Date{static now(){return tabClock;}}
+ function tab(ids,fetch,pathname){
+  const els=Object.fromEntries(ids.map(k=>[k,element()])),events={},timers=new Map();
+  const context={document:{getElementById:k=>els[k],createElement:element},location:{origin:ownerOrigin,hash:'',pathname},window:{isSecureContext:true,PublicKeyCredential:true,addEventListener(n,f){events[n]=f}},Date:TabDate,URL,Uint8Array,atob,btoa,setTimeout(fn){timers.set(++seq,fn);return seq},clearTimeout(k){timers.delete(k)},fetch};
+  return {els,context,events,tick(ms){tabClock+=ms;const due=[...timers.values()];timers.clear();for(const fn of due)fn();}};
+ }
+ const requestsA=[],requestsB=[];
+ const fetchOwner=async(path,opts)=>{requestsA.push({path,method:opts.method??'GET'});const res=await call('operator',path,opts.method==='POST'?JSON.parse(opts.body):undefined);return{ok:res.code===200,json:async()=>res.data}};
+ const tabA=tab(['scope','state','pending','refresh','expiry','message','enrollCard','code','enroll','connectorInstructions','ownerInstructions','ownerActions','actionState','actionList'],fetchOwner,'/');
+ vm.runInNewContext(ownerCode,tabA.context);await new Promise(setImmediate);
+ assert.equal(tabA.els.pending.href,r.approvalUrl);assert.equal(tabA.els.actionList.children.every(row=>row.children[1].disabled),true);
+ let releaseResponse,settled;const responseHold=new Promise(resolve=>releaseResponse=resolve),serverSettled=new Promise(resolve=>settled=resolve);
+ const fetchReview=async(path,opts)=>{
+  requestsB.push({path,method:opts.method??'GET'});
+  const res=await call('operator',path,opts.method==='POST'?JSON.parse(opts.body):undefined);
+  if(opts.method==='POST'){settled(res);await responseHold;}
+  return{ok:res.code===200,json:async()=>res.data};
+ };
+ const tabB=tab(['details','status','summary','approve','deny','clock','recover','recovery'],fetchReview,'/approval/'+pendingB);
+ const sig=await signed(review),bytes=s=>Uint8Array.from(Buffer.from(s,'base64url')).buffer;
+ tabB.context.navigator={credentials:{get:async()=>({type:'public-key',id:sig.id,rawId:bytes(sig.rawId),getClientExtensionResults:()=>({}),response:{clientDataJSON:bytes(sig.response.clientDataJSON),authenticatorData:bytes(sig.response.authenticatorData),signature:bytes(sig.response.signature),userHandle:null}})}};
+ await vm.runInNewContext('(async()=>{'+reviewCode+'})()',tabB.context);
+ const inFlight=tabB.els.approve.events.click();
+ try{
+  const result=await serverSettled;assert.equal(result.data.status,'executed');
+  // Backend completed, but B's HTTP response is held. Global status must
+  // never be mistaken for the exact receipt by B.
+  assert.equal(await journal.state(plans[1].datePlan.intentKey),'verified');
+  assert.match(tabB.els.status.textContent,/waiting for server-confirmed result/);tabB.tick(8000);assert.match(tabB.els.clock.textContent,/Submitted 8s ago/);
+  tabA.events.pagehide({persisted:true});tabA.events.pageshow({persisted:true});assert.equal(tabA.els.pending.hidden,true);
+  await tabA.els.refresh.onclick();assert.equal(tabA.els.pending.hidden,true);assert.equal(tabA.els.actionList.children.every(row=>row.children[1].disabled),true);
+  await tabB.els.recover.events.click();assert.match(tabB.els.recovery.textContent,/does not prove execution or denial/);assert.match(tabB.els.status.textContent,/waiting for server-confirmed result/);
+  await tabB.els.approve.events.click();await tabB.els.deny.events.click();
+  // A fresh browser reload of consumed B gets a read-only refusal, not a new decision.
+  const reloaded=tab(['details','status','summary','approve','deny','clock','recover','recovery'],fetchReview,'/approval/'+pendingB);
+  await vm.runInNewContext('(async()=>{'+reviewCode+'})()',reloaded.context);assert.equal(reloaded.els.approve.disabled,true);assert.match(reloaded.els.status.textContent,/Review not ready/);
+  assert.equal(requestsA.some(x=>x.method==='POST'),false);assert.equal(requestsB.filter(x=>x.method==='POST').length,1);
+ }finally{releaseResponse();await inFlight;}
+ assert.match(tabB.els.status.textContent,/Server confirmed: approved/);assert.match(tabB.els.clock.textContent,/Local submission wait: 8s/);
+ assert.equal(requestsB.filter(x=>x.method==='POST').length,1);
  assert.equal(first.writes,1);assert.equal(second.writes,1);assert.equal((await credentialStore.getCredential(context)).counter,2);
  assert.deepEqual(await Promise.all(plans.map(p=>journal.state(p.datePlan.intentKey))),['verified','verified']);
  assert.equal((await call('operator','/api/canary/prepare',{action:'date-2'})).code,409);

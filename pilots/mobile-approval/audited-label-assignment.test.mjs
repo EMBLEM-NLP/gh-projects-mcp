@@ -106,7 +106,7 @@ async function setup({lost=false,wrongAck=false,expireAtClaim=false,expireDuring
  labelAssignmentEventModel:proof(ASSIGN_EVENT_SOURCES[1],{expectedEvents:['issues.labeled'],sources:ASSIGN_EVENT_SOURCES,noRepositoryLabelCreationExpected:true,universalNonEmissionClaim:false,autoAddReviewed:true})}};
  const text=JSON.stringify({...audit,...overrides});writeFileSync(auditPath,text,{mode:0o600});auditSha256=hash(text);return audit;}
  save();
- return {f,journal,labels,save,now:clockNow,setBadIssueLabelRest(){badIssueLabelRest=true;},enableAutoAdd(){const w={id:'PWF_AUTOADD',number:7,fullDatabaseId:'123457',name:'Auto-add to project',rule:{kind:'auto-add-filtered-repo',trigger:'repository-issue-matches-filter',action:'add-to-project',repositoryId:target.repositoryId,filter:'is:issue is:open label:project-sync-test'},enabled:true,updatedAt:stamp,project:{id:target.projectId}};activeWorkflows.push(w);const {fullDatabaseId:_i,rule:_r,...row}=w;f.backing.workflows.push(row);save();},lastDoc:()=>lastDoc,writes:()=>writes,setApps:x=>{applications=x;},setBadControl:x=>{badControl=x;},setMismatch:x=>{mismatch=x;},async prepare(extra={}){const r=await prepareAuditedLabelAssignment({target:fixed,backend,callRead:async(n,a)=>{if(claimed&&expireDuringPreRead&&n==='gh_project_snapshot')clock=current+180001;return f.callRead(n,a);},auditPath,auditSha256,journal,now:clockNow,...extra});plan=r.assignmentPlan;return r;},close(){durable.close();rmSync(dir,{recursive:true,force:true});}};
+ return {f,journal,labels,save,now:clockNow,advanceClock:ms=>{clock+=ms;},setBadIssueLabelRest(){badIssueLabelRest=true;},enableAutoAdd(){const w={id:'PWF_AUTOADD',number:7,fullDatabaseId:'123457',name:'Auto-add to project',rule:{kind:'auto-add-filtered-repo',trigger:'repository-issue-matches-filter',action:'add-to-project',repositoryId:target.repositoryId,filter:'is:issue is:open label:project-sync-test'},enabled:true,updatedAt:stamp,project:{id:target.projectId}};activeWorkflows.push(w);const {fullDatabaseId:_i,rule:_r,...row}=w;f.backing.workflows.push(row);save();},lastDoc:()=>lastDoc,writes:()=>writes,setApps:x=>{applications=x;},setBadControl:x=>{badControl=x;},setMismatch:x=>{mismatch=x;},async prepare(extra={}){const r=await prepareAuditedLabelAssignment({target:fixed,backend,callRead:async(n,a)=>{if(claimed&&expireDuringPreRead&&n==='gh_project_snapshot')clock=current+180001;return f.callRead(n,a);},auditPath,auditSha256,journal,now:clockNow,...extra});plan=r.assignmentPlan;return r;},close(){durable.close();rmSync(dir,{recursive:true,force:true});}};
 }
 
 import {generateKeyPairSync,createPublicKey,sign,verify} from 'node:crypto';
@@ -185,3 +185,63 @@ test('default exact gate remains locked for issue edit, counterfeit exclusive pl
 
 test('independent per-issue REST mismatch blocks exact assignment',async tt=>{const f=await setup();tt.after(()=>f.close());f.setBadIssueLabelRest();await assert.rejects(f.prepare(),/issue labels disagree/);assert.equal(f.writes(),0);});
 test('even independently observed enabled repository auto-add workflow blocks label assignment',async tt=>{const f=await setup();tt.after(()=>f.close());f.enableAutoAdd();await assert.rejects(f.prepare(),/auto-add workflow enabled/);assert.equal(f.writes(),0);});
+
+import {Readable} from 'node:stream';
+import {randomBytes} from 'node:crypto';
+import {encodeCBOR} from '@levischuck/tiny-cbor';
+import {createOwnerCanaryHost} from './owner-canary-host.mjs';
+for(const kind of ['verified','uncertain','expiry during read'])test('actual owner-local HTTP assignment only, signed '+kind,async tt=>{
+ const f=await setup({lost:kind==='uncertain',expireDuringPreRead:kind==='expiry during read'}),dir=mkdtempSync(join(tmpdir(),'assignment-owner-cred-')),cred=openCredentialStore(dir);
+ tt.after(()=>{f.close();cred.close();rmSync(dir,{recursive:true,force:true});});
+ const r=await f.prepare(),p=r.assignmentPlan,ownerOrigin='https://fixture.invalid.ts.net:8445',hostname='fixture.invalid.ts.net',host=hostname+':8445',ownerLogin='fixture-owner';
+ const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url');
+ const pub=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));
+ await cred.storeCredential(ctx,{id,publicKey:pub,counter:0,transports:[]});
+ const config={origin:ownerOrigin,ownerLogin,...ctx,connectorHost:'local-only',connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),credentialStore:cred,journal:f.journal,isolatedLabelAssignmentPlan:p,writeOnce:r.writeOnce,now:f.now};
+ assert.throws(()=>createOwnerCanaryHost({...config,isolatedLabelAssignmentPlan:{...p}}),/exclusive/);
+ assert.throws(()=>createOwnerCanaryHost({...config,writeOnce:async()=>{}}),/exclusive/);
+ assert.throws(()=>createOwnerCanaryHost({...config,ownerLocalDatePlans:[]}),/exclusive/);
+ assert.throws(()=>createOwnerCanaryHost({...config,target:{}}),/exclusive/);
+ let app=createOwnerCanaryHost(config);
+ async function call(side,url,payload,headers={}){
+  const req=Readable.from(payload===undefined?[]:[Buffer.from(JSON.stringify(payload))]);Object.assign(req,{url,method:payload===undefined?'GET':'POST',socket:{remoteAddress:'127.0.0.1'},headers:{host:side==='connector'?'local-only':host,...(side==='connector'?{authorization:'Bearer '+'X'.repeat(43)}:{'tailscale-user-login':ownerLogin,origin:ownerOrigin}),'content-type':'application/json',...headers}});
+  const res={setHeader(){},end(b){this.body=b}};await app[side](req,res);return{code:res.statusCode,data:JSON.parse(res.body)};
+ }
+ async function signed(review){const h=b=>createHash('sha256').update(b).digest();const data=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:review.options.challenge,origin:ownerOrigin,crossOrigin:false})),counter=(await cred.getCredential(ctx)).counter,c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([h(hostname),Buffer.from([5]),c]);return {id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:data.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,h(data)]),key.privateKey).toString('base64url')}};}
+ const prepare=()=>call('operator','/api/canary/prepare',{action:'label-assignment'});
+ let state=(await call('operator','/api/canary/status')).data;
+ assert.deepEqual(state.configuredActions,[{id:'label-assignment',title:converted.title,issueNumber:3,labelName:fixed.label.name,intentState:null,requiresFreshPreflight:true}]);assert.equal(state.pending,null);assert.equal(state.proposalQuarantined,false);
+ for(const path of ['/approval/00000000-0000-4000-8000-000000000000','/api/operator/review/00000000-0000-4000-8000-000000000000']){
+  const stale=await call('operator',path);assert.equal(stale.code,409);assert.equal(stale.data.diagnostic,'REVIEW_READ_UNAVAILABLE');
+ }
+ assert.equal((await call('operator','/api/canary/status')).data.diagnostic,'NOT_STARTED');assert.equal(await f.journal.state(p.intentKey),null);assert.equal(f.writes(),0);
+ assert.equal((await call('connector','/proposal',{name:'gh_issue_edit',arguments:args})).code,404);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'})).code,409);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'label-assignment',arguments:args})).code,409);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'label-assignment'},{'tailscale-user-login':'intruder'})).code,403);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'label-assignment'},{origin:'https://evil.invalid'})).code,403);
+ let request=await prepare();assert.equal(request.code,200);assert.equal(request.data.mutated,false);assert.equal(f.writes(),0);
+ const path='/api/operator/review/';assert.equal((await call('operator',path+request.data.id+'/decision',{decision:'deny'})).data.status,'denied');
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(p.intentKey),null);
+ assert.equal((await prepare()).code,409);assert.equal((await call('operator','/api/canary/status')).data.configuredActions[0].intentState,'unavailable');
+ app=createOwnerCanaryHost(config); // separate explicit service instance; no auto-regeneration.
+ request=await prepare();assert.equal(request.code,200);
+ assert.equal((await prepare()).code,409);
+ const review=(await call('operator',path+request.data.id)).data;
+ assert.equal(review.display.issueId,fixed.issueId);assert.equal(review.display.label.id,fixed.labelId);assert.deepEqual(review.arguments,args);
+ // Connector can't issue a decision even with correct assertion.
+ const assertion=await signed(review);
+ assert.equal((await call('connector',path+request.data.id+'/decision',{decision:'approve',assertion})).code,404);
+ const receipt=(await call('operator',path+request.data.id+'/decision',{decision:'approve',assertion})).data;
+ assert.equal(receipt.status,kind==='verified'?'executed':'uncertain');assert.equal(f.writes(),kind==='expiry during read'?0:1);
+ state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,null);assert.equal(state.proposalQuarantined,kind!=='verified');assert.equal(state.configuredActions[0].intentState,kind==='verified'?'verified':'uncertain');
+ const authoritative=state.diagnostic;assert.equal((await call('operator',path+request.data.id)).code,409);assert.equal((await call('operator','/api/canary/status')).data.diagnostic,authoritative);
+ assert.equal((await prepare()).code,409);app=createOwnerCanaryHost(config);assert.equal((await prepare()).code,409);
+ assert.equal((await cred.getCredential(ctx)).counter,1);
+});
+
+
+test('assignment preparation rejects less than five fresh audit minutes, no native call',async tt=>{
+ const x=await signedSetup(tt);x.f.advanceClock(300001);
+ await assert.rejects(x.bridge.request('caller','gh_issue_edit',args),/five minutes/);assert.equal(x.f.writes(),0);
+});

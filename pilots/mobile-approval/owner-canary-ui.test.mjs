@@ -8,13 +8,13 @@ const source=HTML.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const origin='https://fixture.example.ts.net:8444',path='/approval/00000000-0000-4000-8000-000000000000';
 const good={enrolled:true,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED',scope:'one fixed exact project membership addition'};
 async function setup(initial,serviceOrigin=origin){
- let now=1000, reqs=[],timers=[],response=initial;
+ let now=1000, reqs=[],timers=[],response=initial;const events={};
  const el=()=>({hidden:true,textContent:'',href:'',disabled:false,children:[],removeAttribute(n){this[n]=''},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
  const els=Object.fromEntries(['scope','state','pending','refresh','expiry','message','enrollCard','code','enroll','connectorInstructions','ownerInstructions','ownerActions','actionState','actionList'].map(k=>[k,el()]));
  class Clock extends Date{static now(){return now;}}
- const context={document:{getElementById:k=>els[k],createElement:el},location:{origin:serviceOrigin,hash:'',pathname:'/'},Date:Clock,URL,setTimeout:fn=>{timers.push(fn);return timers.length-1;},clearTimeout:()=>{},fetch:async(path,opts)=>{reqs.push({path,opts});const value=await (typeof response==='function'?response(path,opts):response);return value?.httpFail?{ok:false}:{ok:true,json:async()=>value}},atob,btoa};
+ const context={document:{getElementById:k=>els[k],createElement:el},location:{origin:serviceOrigin,hash:'',pathname:'/'},window:{addEventListener(name,fn){events[name]=fn}},Date:Clock,URL,setTimeout:fn=>{timers.push(fn);return timers.length-1;},clearTimeout:()=>{},fetch:async(path,opts)=>{reqs.push({path,opts});const value=await (typeof response==='function'?response(path,opts):response);return value?.httpFail?{ok:false}:{ok:true,json:async()=>value}},atob,btoa};
  vm.runInNewContext(source,context);await new Promise(setImmediate);
- return {els,reqs,timers,update:async (v)=>{response=v;await els.refresh.onclick();},time:t=>now=t,call:()=>els.refresh.onclick(),setResponse:v=>response=v};
+ return {els,reqs,timers,events,update:async (v)=>{response=v;await els.refresh.onclick();},time:t=>now=t,call:()=>els.refresh.onclick(),setResponse:v=>response=v};
 }
 test('stable owner home handoff only reads scoped pending review status',async()=>{
 const f=await setup(good);assert.match(f.els.scope.textContent,/one fixed exact project membership addition/);assert.ok(f.els.scope.textContent.includes(origin));assert.equal(f.els.pending.hidden,false);assert.equal(f.els.pending.href,origin+path);assert.match(f.els.expiry.textContent,/expires at/);assert.equal(f.reqs.length,1);
@@ -26,7 +26,7 @@ const no=await setup({enrolled:true,pending:null,diagnostic:'DECISION_EXECUTED'}
 await f.update({...good,pending:null,diagnostic:'DECISION_UNCERTAIN'});assert.match(f.els.message.textContent,/Do not retry/);assert.equal(f.els.pending.hidden,true);
 const timer=await setup(good);timer.time(180000);timer.timers[0]();assert.equal(timer.els.pending.hidden,true);assert.equal(timer.els.pending.href,'');
 const seq=await setup(good);let resolve;seq.setResponse(new Promise(r=>resolve=r));let old=seq.call();assert.equal(seq.els.pending.hidden,true);seq.setResponse({enrolled:true,pending:null,diagnostic:'DECISION_DENIED'});await seq.call();resolve(good);await old;assert.equal(seq.els.pending.hidden,true);assert.match(seq.els.message.textContent,/denied decision/);
-for(const o of [f,g,no,timer,seq])for(const req of o.reqs){assert.equal(req.path,'/api/canary/status');assert.equal(req.opts.method,'GET');assert.equal(req.opts.credentials,'same-origin');assert.equal(req.opts.cache,'no-store');}
+for(const o of [f,g,no,timer,seq])for(const req of o.reqs){assert.equal(req.path,'/api/canary/status');assert.equal(req.opts.method,'GET');assert.equal(req.opts.credentials,'same-origin');assert.equal(req.opts.cache,'no-store');assert.equal(req.opts.redirect,'error');}
 assert.ok(HTML.includes("Bookmark this specific service's root page"));
 const membershipOrigin='https://fixture.example.ts.net:8445';const member=await setup({...good,pending:membershipOrigin+path},membershipOrigin);assert.equal(member.els.pending.hidden,false);assert.equal(member.els.pending.href,membershipOrigin+path);assert.ok(member.els.scope.textContent.includes(membershipOrigin));await member.update(good);assert.equal(member.els.pending.hidden,true);assert.equal(member.els.pending.href,'');
 });
@@ -41,7 +41,7 @@ test('owner-local list is inert on initial load, explicit click makes only one p
  const first=btn(f),second=btn(f,1);f.setResponse((p)=>p.endsWith('/prepare')?receipt:{...ownerState,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED'});
  await Promise.all([first.onclick(),second.onclick(),first.onclick()]);
  assert.deepEqual(f.reqs.map(r=>[r.path,r.opts.method]),[['/api/canary/status','GET'],['/api/canary/prepare','POST'],['/api/canary/status','GET']]);
- assert.deepEqual(JSON.parse(f.reqs[1].opts.body),{action:'date-1'});assert.equal(f.els.pending.hidden,false);assert.equal(f.els.pending.href,origin+path);assert.equal(btn(f).disabled,true);
+ assert.deepEqual(JSON.parse(f.reqs[1].opts.body),{action:'date-1'});assert.equal(f.reqs[1].opts.redirect,'error');assert.equal(f.els.pending.hidden,false);assert.equal(f.els.pending.href,origin+path);assert.equal(btn(f).disabled,true);
 });
 test('quarantine, pending, invalid metadata, unenrolled, uncertain or unavailable all refuse prepare',async()=>{
  const cases=[{...ownerState,proposalQuarantined:true},{...ownerState,pending:origin+path,pendingExpiresAt:180000},{...ownerState,configuredActions:[action(),action('date-2','uncertain')]},{...ownerState,configuredActions:[action(),action('date-2','claimed')]},{...ownerState,configuredActions:[action(),action('date-2','unavailable')]},{...ownerState,enrolled:false},{...ownerState,diagnostic:'DECISION_UNCERTAIN'},{...ownerState,diagnostic:'REVIEW_PREPARED'},{...ownerState,diagnostic:'unrecognized'},{...ownerState,diagnostic:'DECISION_EXECUTED'},{...ownerState,configuredActions:[action(),action()]},{...ownerState,configuredActions:[{...action(),date:'2026-02-30'}]},{...ownerState,proposalQuarantined:undefined}];
@@ -58,4 +58,46 @@ test('unknown prepare acknowledgement is sticky, no automatic retry or navigatio
 test('valid prepare but missing follow-up review status never enables the next action',async()=>{
  const f=await setup(ownerState);f.setResponse((p)=>p.endsWith('/prepare')?receipt:ownerState);await btn(f).onclick();assert.match(f.els.actionState.textContent,/Do not retry/);assert.equal(f.els.pending.hidden,true);
  await f.update(ownerState);assert.equal(btn(f).disabled,true);assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);
+});
+
+test('owner-local label assignment exact issue+label shown, only prepare posts, no automatic decision',async()=>{
+ const assignment={id:'label-assignment',title:'<Disposable issue>',issueNumber:3,labelName:'canary-label-qualification-v1',requiresFreshPreflight:true,intentState:null};
+ const state={...ownerState,configuredActions:[assignment]};const f=await setup(state);
+ assert.match(f.els.actionList.children[0].children[0].textContent,/Issue #3: <Disposable issue>.*Add label canary-label-qualification-v1/);
+ assert.equal(btn(f).textContent,'Prepare review: add label canary-label-qualification-v1');assert.equal(f.reqs.length,1);
+ f.setResponse(p=>p.endsWith('/prepare')?receipt:{...state,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED'});
+ await btn(f).onclick();assert.deepEqual(JSON.parse(f.reqs[1].opts.body),{action:'label-assignment'});
+ assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);assert.equal(f.els.pending.hidden,false);
+ for(const actions of [[assignment,action()],[{...assignment,issueNumber:2}],[{...assignment,labelName:'other'}],[{...assignment,date:'2026-12-25'}]]){
+  const q=await setup({...state,configuredActions:actions});assert.equal(q.els.actionList.children.length,0);assert.equal(q.reqs.length,1);
+ }
+});
+
+test('restored Safari history invalidates old actions, requires explicit read-only refresh',async()=>{
+ const f=await setup(ownerState),stale=btn(f);
+ f.events.pagehide({persisted:true});f.events.pageshow({persisted:true});
+ assert.equal(f.els.pending.hidden,true);assert.equal(f.els.actionList.children.length,0);assert.match(f.els.state.textContent,/Refresh status/);assert.equal(f.reqs.length,1);
+ await stale.onclick();assert.equal(f.reqs.length,1);
+ await f.update({...ownerState,navigationDiagnostic:'REVIEW_UNAVAILABLE'});
+ assert.match(f.els.message.textContent,/earlier review link was unavailable/);assert.equal(btn(f).disabled,false);
+ assert.equal(f.reqs.every(r=>r.opts.method==='GET'),true);
+});
+test('restored pending link cannot be clicked and old in-flight status cannot repopulate controls',async()=>{
+ const f=await setup(good),click=f.els.pending.onclick;
+ let resolve;f.setResponse(new Promise(r=>resolve=r));const pending=f.call();
+ f.events.pageshow({persisted:true});resolve(good);await pending;
+ assert.equal(f.els.pending.hidden,true);assert.equal(f.els.pending.href,'');let prevented=false;click({preventDefault(){prevented=true}});assert.equal(prevented,true);
+ assert.equal(f.reqs.every(r=>r.opts.method==='GET'),true);
+});
+test('stale navigation advisory cannot override uncertain, quarantined or consumed lifecycle state',async()=>{
+ for(const s of [{...ownerState,diagnostic:'DECISION_UNCERTAIN'},{...ownerState,proposalQuarantined:true},{...ownerState,configuredActions:[action('date-1','unavailable')]}]){
+  const f=await setup({...s,navigationDiagnostic:'REVIEW_UNAVAILABLE'});assert.equal(btn(f).disabled,true);await btn(f).onclick();assert.equal(f.reqs.length,1);
+ }
+});
+test('restoring page during prepare acknowledgement blocks any new action, no retry',async()=>{
+ const f=await setup(ownerState),stale=btn(f);let resolve;
+ f.setResponse(p=>p.endsWith('/prepare')?new Promise(r=>resolve=r):ownerState);
+ const pending=stale.onclick();await new Promise(setImmediate);f.events.pagehide({persisted:true});f.events.pageshow({persisted:true});
+ resolve(receipt);await pending;assert.match(f.els.actionState.textContent,/Do not retry/);
+ await f.update(ownerState);assert.equal(btn(f).disabled,true);await stale.onclick();assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);
 });
