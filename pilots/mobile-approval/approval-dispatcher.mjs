@@ -15,6 +15,7 @@ export function createApprovalDispatcher({entries,origin,now=Date.now,maxPending
  return Object.freeze({
   operations:Object.freeze([...byOperation.keys()]),
   async request(session,name,args){
+   if(deciding)reject('another operator decision is in progress');
    sweep();if(routes.size+inflight>=maxPending)reject('pending limit');
    const matches=[];
    for(const e of byOperation.get(name)??[]){try{const exact=e.validate(name,structuredClone(args));if(exact&&typeof exact==='object'&&!Array.isArray(exact))matches.push({e,exact:structuredClone(exact)});}catch{}}
@@ -38,6 +39,11 @@ export function createApprovalDispatcher({entries,origin,now=Date.now,maxPending
     const result=await record.bridge.decide(session,id,value);
     if(routes.get(id)===record)routes.delete(id);
     return result;
+   }catch(error){
+    // Retire only a consumed review, never automatically reissue it. Unknown
+    // lifecycle or unauthenticated/invalid choice remains locked until expiry.
+    try{if(record.bridge.isPending?.(id)===false&&routes.get(id)===record)routes.delete(id);}catch{}
+    throw error;
    }finally{deciding=false;}
   }
  });

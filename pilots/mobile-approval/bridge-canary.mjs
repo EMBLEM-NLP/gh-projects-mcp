@@ -53,6 +53,7 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  }
  const flow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse});
  return Object.freeze({
+  isPending:id=>flow.isPending(id),
   // Called only by the trusted connector handler after transport authentication.
   async request(session,name,args){const c=await verified(authenticateCaller,session);if(await journal.state(intentKey)!==null)deny('intent already claimed or journal unavailable');const p=await flow.submit(c,name,exactArgs(name,args));return {...p,approvalUrl:origin+'/approval/'+p.id,mutated:false};},
   async review(session,id){const c=await verified(authenticateOperator,session);const review=flow.review(c,id);return {...review,display:target.title&&target.fromName&&target.toName?{owner,projectNumber:target.number,draftTitle:target.title,currentStatus:target.fromName,requestedStatus:target.toName}:undefined};},

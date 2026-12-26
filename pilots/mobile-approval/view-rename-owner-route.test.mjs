@@ -68,95 +68,32 @@ function fixture(){
 }
 
 
-import {Readable} from 'node:stream';
-import {generateKeyPairSync,createHash,sign,randomBytes} from 'node:crypto';
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {encodeCBOR} from '@levischuck/tiny-cbor';
+
+import {readFileSync} from 'node:fs';
 import {createOwnerCanaryHost} from './owner-canary-host.mjs';
-import {openCanaryJournal} from './canary-journal.mjs';
 import {createApprovalProposalSurface} from '../../lib/approval-proposal-surface.mjs';
-const origin='https://fixture.example.ts.net:8444',host='fixture.example.ts.net:8444',connectorHost='127.0.0.1:8771',ownerLogin='owner@example.test',secret='X'.repeat(43),grant='Y'.repeat(32),operation='gh_project_view_edit';
+const origin='https://fixture.example.ts.net:8444',connectorHost='127.0.0.1:8771',ownerLogin='owner@example.test',operation='gh_project_view_edit';
 const tools=JSON.parse(readFileSync(new URL('../../contracts/tools.json',import.meta.url),'utf8')).tools;
-const sha=b=>createHash('sha256').update(b).digest();
-function fixtureKey(){
- const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url'),publicKey=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));let counter=0;
- return {store:{getCredential:async()=>({id,publicKey,counter}),storeCredential:async()=>false,commitCounter:async(_c,k,old,next)=>{if(k!==id||counter!==old)return false;counter=next;return true;}},signed(v){const clientData=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:v.options.challenge,origin,crossOrigin:false}));const c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([sha('fixture.example.ts.net'),Buffer.from([5]),c]);return{id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:clientData.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,sha(clientData)]),key.privateKey).toString('base64url')}};}};
-}
-
-async function routeFixture(t){
- const f=fixture(),plan=await createFixedViewRenamePlan({target,readState:f.readState}),args={owner:target.owner,number:target.number,viewName:target.oldName,name:target.newName};
- const credentials=fixtureKey(),directory=mkdtempSync(join(tmpdir(),'view-rename-owner-'));let journal=openCanaryJournal(directory);
- t.after(()=>{journal.close();rmSync(directory,{recursive:true,force:true});});
- const config={origin,ownerLogin,principal:'fixture-private-connector',audience:'fixture-rename-only',connectorHost,connectorSecret:secret,grant,viewRenamePlan:plan,viewRenameTarget:target,viewRenameBackend:f.backend,credentialStore:credentials.store};
- let svc=createOwnerCanaryHost({...config,journal});const transport={};
- async function call(side,url,body,headers={},remote='127.0.0.1'){
- const req=Readable.from(body===undefined?[]:[JSON.stringify(body)]);req.url=url;req.method=body===undefined?'GET':'POST';req.socket={remoteAddress:remote};req.headers={host:side==='connector'?connectorHost:host,...(side==='connector'?{authorization:'Bearer '+secret}:{'tailscale-user-login':ownerLogin,origin}),'content-type':'application/json',...headers};const res={setHeader(){},end(b){this.body=b}};
- await svc[side](req,res);let data;try{data=JSON.parse(res.body);}catch{data=res.body;}return {code:res.statusCode,data};
- }
- const surfaceConfig={protectedTools:tools,protectedRead:async()=>({content:[{type:'text',text:'fixture read'}]}),authenticatedSession:async c=>c===transport?transport:null,bridge:{request:async(_s,n,a)=>{const r=await call('connector','/proposal',{name:n,arguments:a});if(r.code!==200)throw Error('proposal denied');return r.data;}}};
- const surface=createApprovalProposalSurface({...surfaceConfig,proposalOperation:operation,enableViewRename:true});
- async function submit(){const p=JSON.parse((await surface.call({name:operation,arguments:args},transport)).content[0].text);assert.equal(p.mutated,false);assert.equal(p.requiresIndependentOwnerApproval,true);return new URL(p.approvalUrl).pathname.split('/').at(-1);}
- function restart(){journal.close();journal=openCanaryJournal(directory);svc=createOwnerCanaryHost({...config,journal});}
- return {...f,plan,args,config,credentials,transport,call,surface,surfaceConfig,submit,restart,journal:()=>journal,calls:()=>f.backing.mutations??0};
-}
-test('title-only proposal registration is explicitly exclusive, rejects broad or alternate routes',async t=>{
- const f=await routeFixture(t);
- assert.throws(()=>createApprovalProposalSurface({...f.surfaceConfig,proposalOperation:operation}),/exclusive/);
- assert.throws(()=>createApprovalProposalSurface({...f.surfaceConfig,enableViewRename:true}),/exclusive/);
- assert.throws(()=>createApprovalProposalSurface({...f.surfaceConfig,proposalOperations:[operation,'gh_project_item_edit'],enableViewRename:true}),/exclusive/);
- assert.throws(()=>createApprovalProposalSurface({...f.surfaceConfig,proposalOperations:[operation,'gh_project_item_add'],enableViewRename:true,enableMembershipAdd:true}),/exclusive/);
- for(const extra of [{target:{}},{draftCreationPlan:{}},{membershipAddPlan:{}},{writeOnce:()=>({ok:true})},{viewRenameTarget:{...target,viewNumber:1}},{viewRenameTarget:{...target,controlViewId:'PVTV_OTHER'}}])assert.throws(()=>createOwnerCanaryHost({...f.config,journal:f.journal(),...extra}),/exclusive/);
- assert.throws(()=>createOwnerCanaryHost({...f.config,journal:f.journal(),viewRenamePlan:{...f.plan,display:{...f.plan.display,viewNumber:1}}}),/exclusive/);
- assert.equal(f.surface.listTools().tools.length,61);
- assert.match(f.surface.listTools().tools.find(x=>x.name===operation).description,/title-only/);
- assert.equal((await f.call('connector','/proposal',{name:operation,arguments:f.args},{authorization:'Bearer wrong'})).code,403);
- assert.equal((await f.call('connector','/proposal',{name:operation,arguments:f.args},{},'192.0.2.1')).code,403);
- await assert.rejects(f.surface.call({name:operation,arguments:f.args},{}));
- for(const extra of [{name:'wrong'},{viewName:'wrong'},{layout:'board'},{filter:'is:issue'},{groupBy:'Status'},{visibleFieldIds:['wrong']},{showHierarchy:true},{confirm:true}])
-  {await assert.rejects(f.surface.call({name:operation,arguments:{...f.args,...extra}},f.transport));assert.equal((await f.call('connector','/proposal',{name:operation,arguments:{...f.args,...extra}})).code,409);}
- for(const name of ['gh_project_item_add','gh_project_draft_edit','gh_project_item_create','gh_project_item_edit','gh_project_view_create','gh_project_view_create_ordered','gh_project_view_delete','gh_project_export']){
-  await assert.rejects(f.surface.call({name,arguments:{}},f.transport));assert.equal((await f.call('connector','/proposal',{name,arguments:{}})).code,409);}
- assert.equal((await f.call('operator','/proposal',{name:operation,arguments:f.args})).code,404);
- assert.equal((await f.call('connector','/api/operator/review/anything/decision',{decision:'approve'})).code,404);
- assert.equal(f.calls(),0);assert.equal(await f.journal().state(f.plan.intentKey),null);
+const args={owner:target.owner,number:target.number,viewName:target.oldName,name:target.newName};
+test('structurally valid but unaudited native view plan cannot create owner host',async()=>{
+ const f=fixture(),plan=await createFixedViewRenamePlan({target,readState:f.readState});
+ assert.equal((await plan.read()).before,true);
+ const cfg={origin,ownerLogin,principal:'fixture-connector',audience:'fixture-view',connectorHost,connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),credentialStore:{getCredential:()=>null,commitCounter:()=>true,storeCredential:()=>false},journal:{claim:()=>true,state:()=>null,finish:()=>true},viewRenamePlan:plan,viewRenameTarget:target,viewRenameBackend:f.backend};
+ assert.throws(()=>createOwnerCanaryHost(cfg),/exclusive fixed nondefault title-only/);
+ assert.throws(()=>createOwnerCanaryHost({...cfg,viewRenamePlan:{...plan}}),/exclusive fixed nondefault title-only/);
+ assert.equal(f.backing.mutations??0,0);
 });
-test('changed precondition after owner signs consumes the review and blocks writes without retry',async t=>{
- const f=await routeFixture(t),id=await f.submit(),path='/api/operator/review/'+id,review=(await f.call('operator',path)).data;
- const assertion=f.credentials.signed(review);
- f.backing.nativeViews[1].filter='is:pr';f.syncViews();
- assert.equal((await f.call('operator',path+'/decision',{decision:'approve',assertion})).code,409);assert.equal(f.calls(),0);assert.equal(await f.journal().state(f.plan.intentKey),null);
- assert.equal((await f.call('operator',path+'/decision',{decision:'approve',assertion})).code,409);await assert.rejects(f.submit());assert.equal(f.calls(),0);
+test('view proposal surface is explicit exclusive title shape and returns proposal only; no decision or backend registration',async()=>{
+ let requests=0;const transport={};const config={protectedTools:tools,protectedRead:async()=>({content:[{type:'text',text:'read'}]}),authenticatedSession:async c=>c===transport?transport:null,bridge:{request:async(session,n,a)=>{assert.equal(session,transport);assert.equal(n,operation);assert.deepEqual(a,args);requests++;return {status:'awaiting-operator-review',approvalUrl:origin+'/approval/fixture-only',mutated:false,expiresAt:Date.now()+1000};}}};
+ assert.throws(()=>createApprovalProposalSurface({...config,proposalOperation:operation}),/exclusive/);
+ assert.throws(()=>createApprovalProposalSurface({...config,enableViewRename:true}),/exclusive/);
+ assert.throws(()=>createApprovalProposalSurface({...config,proposalOperations:[operation,'gh_project_item_edit'],enableViewRename:true}),/exclusive/);
+ assert.throws(()=>createApprovalProposalSurface({...config,proposalOperations:[operation,'gh_project_item_add'],enableViewRename:true,enableMembershipAdd:true}),/exclusive/);
+ const surface=createApprovalProposalSurface({...config,proposalOperation:operation,enableViewRename:true});
+ assert.equal(surface.listTools().tools.length,61);assert.match(surface.listTools().tools.find(x=>x.name===operation).description,/title-only/);
+ await assert.rejects(surface.call({name:operation,arguments:args},{}));
+ for(const extra of [{layout:'board'},{filter:'is:issue'},{groupBy:'Status'},{visibleFieldIds:['wrong']},{showHierarchy:true},{confirm:true}])await assert.rejects(surface.call({name:operation,arguments:{...args,...extra}},transport),/title-only/);
+ for(const name of ['gh_project_item_add','gh_project_draft_edit','gh_project_item_create','gh_project_item_edit','gh_project_draft_convert','gh_project_view_create','gh_project_view_create_ordered','gh_project_view_delete','gh_project_export'])await assert.rejects(surface.call({name,arguments:{}},transport),/locked/);
+ assert.equal(requests,0);
+ const value=JSON.parse((await surface.call({name:operation,arguments:args},transport)).content[0].text);assert.equal(value.mutated,false);assert.equal(value.requiresIndependentOwnerApproval,true);assert.equal(requests,1);assert.equal(Object.hasOwn(surface,'decide'),false);
 });
-test('real proposal and owner routes: denial, exact signed passkey, identity ack, replay and restart',async t=>{
- const f=await routeFixture(t);let id=await f.submit(),path='/api/operator/review/'+id;
- assert.equal((await f.call('operator',path+'/decision',{decision:'deny'})).data.status,'denied');assert.equal(f.calls(),0);assert.equal(await f.journal().state(f.plan.intentKey),null);
- id=await f.submit();path='/api/operator/review/'+id;const review=(await f.call('operator',path)).data;
- assert.equal(review.name,operation);assert.deepEqual(review.arguments,f.args);
- assert.equal(review.display.viewId,target.viewId);assert.equal(review.display.controlViewId,target.controlViewId);
- assert.equal(review.display.oldName,target.oldName);assert.equal(review.display.newName,target.newName);
- assert.match((await f.call('operator','/api/canary/status')).data.scope,/title rename/);
- assert.match((await f.call('operator','/approval/'+id)).data,/Rename saved view/);
- const assertion=f.credentials.signed(review);
- assert.equal((await f.call('operator',path+'/decision',{decision:'approve',assertion},{'tailscale-user-login':'other'})).code,403);
- assert.equal((await f.call('connector',path+'/decision',{decision:'approve',assertion})).code,404);
- assert.equal((await f.call('operator',path+'/decision',{decision:'approve',assertion})).data.status,'executed');
- assert.equal(f.calls(),1);assert.equal(await f.journal().state(f.plan.intentKey),'verified');assert.equal((await f.plan.read()).viewId,target.viewId);
- assert.equal((await f.call('operator',path+'/decision',{decision:'approve',assertion})).code,409);
- await assert.rejects(f.submit());f.restart();assert.equal(await f.journal().state(f.plan.intentKey),'verified');await assert.rejects(f.submit());assert.equal(f.calls(),1);
-});
-test('incomplete native nested view after exact signed write remains permanently uncertain, no retry',async t=>{
- const f=await routeFixture(t),id=await f.submit(),path='/api/operator/review/'+id,review=(await f.call('operator',path)).data;
- f.backing.incompleteAfterWrite=true;
- const result=await f.call('operator',path+'/decision',{decision:'approve',assertion:f.credentials.signed(review)});
- assert.equal(result.data.status,'uncertain');assert.equal(f.calls(),1);assert.equal(await f.journal().state(f.plan.intentKey),'uncertain');
- await assert.rejects(f.submit());f.restart();assert.equal(await f.journal().state(f.plan.intentKey),'uncertain');await assert.rejects(f.submit());assert.equal(f.calls(),1);
-});
-test('native wrong acknowledgement is uncertain even when intended rename reads back exactly',async t=>{
- const f=await routeFixture(t),id=await f.submit(),path='/api/operator/review/'+id,review=(await f.call('operator',path)).data;
- f.backing.badAck=true;const result=await f.call('operator',path+'/decision',{decision:'approve',assertion:f.credentials.signed(review)});
- assert.equal(result.data.status,'uncertain');assert.equal(f.calls(),1);assert.equal((await f.plan.read()).after,true);assert.equal(await f.journal().state(f.plan.intentKey),'uncertain');
- await assert.rejects(f.submit());f.restart();await assert.rejects(f.submit());assert.equal(f.calls(),1);
-});
-

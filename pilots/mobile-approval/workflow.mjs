@@ -58,5 +58,7 @@ export function createMobileApprovalWorkflow({origin,rpID,getCredential,commitCo
   const result=await gate.execute(c.id,context,c.name,c.arguments,assertion);
   return {status:'executed',result};
  }
- return Object.freeze({submit,review,decide});
+ // Trusted host lifecycle probe only; no authorization or reissue.
+ function isPending(id){const v=pending.get(id);return !!v&&now()<v.challenge.expiresAt;}
+ return Object.freeze({submit,review,decide,isPending});
 }

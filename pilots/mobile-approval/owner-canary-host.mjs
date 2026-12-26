@@ -10,9 +10,10 @@ import {createPlannedApprovalBridge} from './draft-title-canary.mjs';
 import {createCanaryStatusReader} from './canary-status-reader.mjs';
 import {createApprovalDispatcher} from './approval-dispatcher.mjs';
 import {createFixedViewRenameWriter} from './view-rename-plan.mjs';
+import {isAuditedViewRenameCapability} from './audited-view-rename-host.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
-import {isAuditedIsolatedConversionPlan} from './audited-draft-conversion-host.mjs';
+import {isAuditedIsolatedConversionBinding} from './audited-draft-conversion-host.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
 const cspHash=s=>createHash('sha256').update(s).digest('base64');
 const csp="default-src 'none'; connect-src 'self'; script-src 'sha256-"+cspHash(page.split('<script type="module">')[1].split('</script>')[0])+"'; style-src 'sha256-"+cspHash(page.split('<style>')[1].split('</style>')[0])+"'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -33,7 +34,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const renameMode=[viewRenamePlan,viewRenameTarget,viewRenameBackend].some(x=>x!==undefined);
  const renameDisplay=viewRenamePlan?.display;
  const renameId=(x,p)=>typeof x==='string'&&new RegExp('^'+p+'_[A-Za-z0-9_-]+$').test(x);
- if(renameMode&&(!viewRenamePlan||!viewRenameTarget||!viewRenameBackend||target!==undefined||draftCreationPlan!==undefined||membershipAddPlan!==undefined||writeOnce!==undefined||
+ if(renameMode&&(!isAuditedViewRenameCapability(viewRenamePlan,viewRenameTarget,viewRenameBackend,journal)||target!==undefined||draftCreationPlan!==undefined||membershipAddPlan!==undefined||writeOnce!==undefined||
    viewRenamePlan.operation!=='gh_project_view_edit'||!(/^[a-f0-9]{64}$/.test(viewRenamePlan.intentKey))||
    ![viewRenamePlan.validate,viewRenamePlan.read,viewRenameBackend.gql].every(f=>typeof f==='function')||
    renameDisplay?.operation!=='gh_project_view_edit'||!renameId(renameDisplay.projectId,'PVT')||!renameId(renameDisplay.viewId,'PVTV')||!renameId(renameDisplay.controlViewId,'PVTV')||
@@ -41,7 +42,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
    !Number.isSafeInteger(renameDisplay.viewNumber)||renameDisplay.viewNumber<=1||!nonempty(renameDisplay.oldName)||!nonempty(renameDisplay.newName)||
    renameDisplay.oldName.toLowerCase()===renameDisplay.newName.toLowerCase()))
   throw Error('exclusive fixed nondefault title-only view rename mode required');
- if(isolatedConversionPlan&&(!isAuditedIsolatedConversionPlan(isolatedConversionPlan)||target||draftCreationPlan||membershipAddPlan||renameMode))throw Error('exclusive audited isolated conversion required');
+ if(isolatedConversionPlan&&(!isAuditedIsolatedConversionBinding(isolatedConversionPlan,writeOnce,journal)||target||draftCreationPlan||membershipAddPlan||renameMode))throw Error('exclusive audited isolated conversion required');
  if((!target&&!draftCreationPlan&&!membershipAddPlan&&!renameMode&&!isolatedConversionPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
  if(membershipAddPlan&&(membershipAddPlan.operation!=='gh_project_item_add'||!(/^[a-f0-9]{64}$/.test(membershipAddPlan.intentKey))||![membershipAddPlan.validate,membershipAddPlan.read,membershipAddPlan.decodeAcknowledgement,membershipAddPlan.confirmAcknowledgement].every(f=>typeof f==='function')))throw Error('trusted fixed membership plan required');
  const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,

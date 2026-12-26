@@ -56,7 +56,7 @@ import {SOURCE_MEMBERSHIP_QUERY,WORKFLOW_UI_ID_QUERY} from './audited-membership
 import {createOwnerCanaryHost} from './owner-canary-host.mjs';
 import {openCanaryJournal} from './canary-journal.mjs';
 import {CONVERSION_MUTATION} from './membership-conversion-writer.mjs';
-const hash=x=>createHash('sha256').update(x).digest('hex'),current=Date.parse('2026-12-25T15:00:00Z'),now=()=>current,stamp=new Date(current).toISOString();
+const hash=x=>createHash('sha256').update(x).digest('hex'),current=Date.parse('2026-12-25T15:00:00Z'),stamp=new Date(current).toISOString();
 const member={id:record.id,number:record.number,title:record.title,bodySha256:hash(record.body),itemId:'PVTI_'+record.id};
 const fixed={...target,organizationId:123,githubLogin:'fixture-owner',itemId:draftRow.id,draftId:draft.id,title:draft.title,body:draft.body,titleFieldId:titleDef.id,statusFieldId:field.id,todoOptionId:'todo',member,control:{id:control.id,number:control.number,title:control.title,bodySha256:hash(control.body)}};
 const repo='https://github.com/FIXTURE/private-canary',org='https://github.com/organizations/FIXTURE/settings',project='https://github.com/orgs/FIXTURE/projects/22';
@@ -69,15 +69,16 @@ const wf=[
  ['Pull request merged',{kind:'pull-request-merged',trigger:'pull-request-merged',action:'set-status',fieldId:field.id,status:'Done'}]
 ].map(([name,rule],i)=>({id:'PWF_FIXTURE_'+i,number:i+1,fullDatabaseId:String(123450+i),name,rule,enabled:true,updatedAt:stamp,project:{id:target.projectId}}));
 const proof=(sourceUrl,extra={})=>({sourceUrl,evidenceSha256:'a'.repeat(64),observedAt:stamp,...extra});
-function setup({lost=false}={}){
- const f=fixture(),dir=mkdtempSync(join(tmpdir(),'conversion-owner-')),auditFile=join(dir,'audit.json'),journal=openCanaryJournal(dir);let writes=0,auditSha256,plan,applications=[],badControl=false;
+function setup({lost=false,expireAtClaim=false,expireDuringPreRead=false,expireAfterNativeStarts=false}={}){
+ const f=fixture(),dir=mkdtempSync(join(tmpdir(),'conversion-owner-')),auditFile=join(dir,'audit.json'),durable=openCanaryJournal(dir);let writes=0,auditSha256,plan,applications=[],badControl=false,clock=current,claimed=false;const clockNow=()=>clock;
+ const journal={state:k=>durable.state(k),claim:async k=>{const ok=await durable.claim(k);if(ok){claimed=true;if(expireAtClaim)clock=current+180001;}return ok;},finish:(k,x)=>durable.finish(k,x)};
  f.backing.workflows=wf.map(({fullDatabaseId:_i,rule:_r,...w})=>w);
  const backend={async gql(doc,...flags){
  const args=Object.fromEntries(flags.filter((_,i)=>i%2===1).map(v=>{const k=v.indexOf('=');return[v.slice(0,k),v.slice(k+1)];}));
  if(doc===REPOSITORY_READ_QUERY||doc===DRAFT_READ_QUERY)return f.query(doc,args);
  if(doc===WORKFLOW_UI_ID_QUERY)return {data:{node:{id:target.projectId,workflows:page(f.backing.workflows.map(w=>({...w,fullDatabaseId:wf.find(a=>a.id===w.id).fullDatabaseId})))}}};
  if(doc===SOURCE_MEMBERSHIP_QUERY){const n=f.backing.records.find(r=>r.id===args.id);assert.ok(n);const placements=f.backing.items.filter(i=>i.content.id===n.id).map(i=>({id:i.id,isArchived:false,project:{id:target.projectId}}));if(badControl&&n.id===control.id)placements.push({id:'PVTI_BAD',isArchived:false,project:{id:target.projectId}});return {data:{viewer:{login:fixed.githubLogin},node:{...n,__typename:'Issue',repository:{id:target.repositoryId,nameWithOwner:'FIXTURE/private-canary',visibility:'PRIVATE',isArchived:false,hasIssuesEnabled:true},parent:null,subIssues:page([]),subIssuesSummary:{total:0},blockedBy:page([]),blocking:page([]),closedByPullRequestsReferences:page([]),timelineItems:page([]),projectItems:page(placements)}}};}
- assert.equal(doc,CONVERSION_MUTATION);assert.deepEqual(args,{item:draftRow.id,repository:target.repositoryId});assert.equal(await journal.state(plan.intentKey),'claimed');writes++;f.backing.items[1]={...nativeRow(converted),id:draftRow.id};f.backing.records.push(converted);if(lost)throw Error('fixture lost ack');return {data:{convertProjectV2DraftIssueItemToIssue:{item:{id:draftRow.id,content:{number:converted.number,url:converted.url}}}}};
+ assert.equal(doc,CONVERSION_MUTATION);assert.deepEqual(args,{item:draftRow.id,repository:target.repositoryId});assert.equal(await journal.state(plan.intentKey),'claimed');writes++;if(expireAfterNativeStarts)clock=current+180001;f.backing.items[1]={...nativeRow(converted),id:draftRow.id};f.backing.records.push(converted);if(lost)throw Error('fixture lost ack');return {data:{convertProjectV2DraftIssueItemToIssue:{item:{id:draftRow.id,content:{number:converted.number,url:converted.url}}}}};
  },async gh(name,path){assert.equal(name,'api');let v;
  if(path==='orgs/FIXTURE')v={id:123,login:'FIXTURE'};
  else if(path.includes('/members?'))v=[{login:fixed.githubLogin}];
@@ -92,18 +93,20 @@ function setup({lost=false}={}){
  conversionEventModel:proof(CONVERSION_EVENT_SOURCES[0],{expectedEvents:['issues.opened','projects_v2_item.converted'],possiblyAdditionalProjectEvents:['projects_v2_item.created','projects_v2_item.edited'],newRepositoryIssueExpected:true,universalNonEmissionClaim:false,sources:CONVERSION_EVENT_SOURCES})}};
  const text=JSON.stringify({...audit,...overrides});writeFileSync(auditFile,text,{mode:0o600});auditSha256=hash(text);return audit;}
  save();
- return {f,journal,save,writes:()=>writes,setApps:x=>{applications=x;},setBadControl:x=>{badControl=x;},async prepare(extra={}){const r=await prepareAuditedDraftConversionHost({target:fixed,backend,callRead:f.callRead,auditFile,auditSha256,journal,now,...extra});plan=r.conversionPlan;return r;},close(){journal.close();rmSync(dir,{recursive:true,force:true});}};
+ return {f,journal,save,now:clockNow,writes:()=>writes,setApps:x=>{applications=x;},setBadControl:x=>{badControl=x;},async prepare(extra={}){const r=await prepareAuditedDraftConversionHost({target:fixed,backend,callRead:async(n,a)=>{if(claimed&&expireDuringPreRead&&n==='gh_project_snapshot')clock=current+180001;return f.callRead(n,a);},auditFile,auditSha256,journal,now:clockNow,...extra});plan=r.conversionPlan;return r;},close(){durable.close();rmSync(dir,{recursive:true,force:true});}};
 }
 const origin='https://fixture.invalid.ts.net:8445',host='fixture.invalid.ts.net:8445',connectorHost='local-only',ownerLogin='fixture-owner',secret='X'.repeat(43),grant='Y'.repeat(32),args={itemId:draftRow.id,repoOwner:target.repoOwner,repo:target.repo};
 function fixtureAuth(){
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url'),pub=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));let counter=0;const h=b=>createHash('sha256').update(b).digest();
  return {store:{getCredential:async()=>({id,publicKey:pub,counter}),storeCredential:async()=>false,commitCounter:async(_c,k,old,next)=>{if(k!==id||counter!==old)return false;counter=next;return true;}},sign(review){const data=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:review.options.challenge,origin,crossOrigin:false})),c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([h('fixture.invalid.ts.net'),Buffer.from([5]),c]);return {id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:data.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,h(data)]),key.privateKey).toString('base64url')}};}};
 }
-for(const lost of [false,true])test('audited conversion actual owner route, signed decision, durable claim and no replay: '+(lost?'lost ack':'verified'),async()=>{
- const f=setup({lost});try{
- const r=await f.prepare(),p=r.conversionPlan,auth=fixtureAuth(),cfg={origin,ownerLogin,principal:'fixture',audience:'fixture',connectorHost,connectorSecret:secret,grant,credentialStore:auth.store,journal:f.journal,writeOnce:r.writeOnce,now};
+for(const kind of ['verified','lost ack','expiry at claim','expiry during pre-read','expiry after native begins'])test('audited conversion actual owner route, signed decision, durable claim and no replay: '+kind,async()=>{
+ const lost=kind==='lost ack',blocked=['expiry at claim','expiry during pre-read'].includes(kind),f=setup({lost,expireAtClaim:kind==='expiry at claim',expireDuringPreRead:kind==='expiry during pre-read',expireAfterNativeStarts:kind==='expiry after native begins'});try{
+ const r=await f.prepare(),p=r.conversionPlan,auth=fixtureAuth(),cfg={origin,ownerLogin,principal:'fixture',audience:'fixture',connectorHost,connectorSecret:secret,grant,credentialStore:auth.store,journal:f.journal,writeOnce:r.writeOnce,now:f.now};
  assert.equal(r.preflight.verifiedReadOnly,true);await assert.rejects(r.writeOnce(p.operation,args),/durable conversion claim/);
  assert.throws(()=>createOwnerCanaryHost({...cfg,isolatedConversionPlan:{...p}}),/exclusive audited/);
+ assert.throws(()=>createOwnerCanaryHost({...cfg,isolatedConversionPlan:p,writeOnce:async()=>{}}),/exclusive audited/);
+ assert.throws(()=>createOwnerCanaryHost({...cfg,isolatedConversionPlan:p,journal:{...f.journal}}),/exclusive audited/);
  let app=createOwnerCanaryHost({...cfg,isolatedConversionPlan:p});
  async function call(side,url,body){const req=Readable.from(body===undefined?[]:[Buffer.from(JSON.stringify(body))]);Object.assign(req,{url,method:body===undefined?'GET':'POST',socket:{remoteAddress:'127.0.0.1'},headers:{host:side==='connector'?connectorHost:host,...(side==='connector'?{authorization:'Bearer '+secret}:{'tailscale-user-login':ownerLogin,origin}),'content-type':'application/json'}});const res={setHeader(){},end(b){this.body=b}};await app[side](req,res);return {code:res.statusCode,data:JSON.parse(res.body)};}
  const request=()=>call('connector','/proposal',{name:p.operation,arguments:args});
@@ -111,8 +114,8 @@ for(const lost of [false,true])test('audited conversion actual owner route, sign
  assert.equal((await call('connector','/proposal',{name:p.operation,arguments:{...args,repo:'wrong'}})).code,409);
  let q=(await request()).data,path='/api/operator/review/'+q.id;assert.equal((await call('operator',path+'/decision',{decision:'deny'})).data.status,'denied');assert.equal(f.writes(),0);assert.equal(await f.journal.state(p.intentKey),null);
  q=(await request()).data;path='/api/operator/review/'+q.id;const review=(await call('operator',path)).data,assertion=auth.sign(review);assert.equal(review.display.body,draft.body);assert.equal((await call('connector',path+'/decision',{decision:'approve',assertion})).code,404);
- assert.equal((await call('operator',path+'/decision',{decision:'approve',assertion})).data.status,lost?'uncertain':'executed');assert.equal(f.writes(),1);assert.equal(await f.journal.state(p.intentKey),lost?'uncertain':'verified');assert.equal((await p.read()).after,true);assert.equal(f.f.backing.items[0].id,member.itemId);
- assert.equal((await request()).code,409);app=createOwnerCanaryHost({...cfg,isolatedConversionPlan:p});assert.equal((await request()).code,409);assert.equal(f.writes(),1);
+ assert.equal((await call('operator',path+'/decision',{decision:'approve',assertion})).data.status,lost||blocked?'uncertain':'executed');assert.equal(f.writes(),blocked?0:1);assert.equal(await f.journal.state(p.intentKey),lost||blocked?'uncertain':'verified');assert.equal((await p.read()).after,!blocked);assert.equal(f.f.backing.items[0].id,member.itemId);
+ assert.equal((await request()).code,409);app=createOwnerCanaryHost({...cfg,isolatedConversionPlan:p});assert.equal((await request()).code,409);assert.equal(f.writes(),blocked?0:1);
  }finally{f.close();}
 });
 test('conversion rejects stale/incomplete audit, receiver or control drift',async()=>{const f=setup();try{

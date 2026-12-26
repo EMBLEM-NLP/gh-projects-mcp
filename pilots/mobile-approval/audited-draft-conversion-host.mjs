@@ -1,6 +1,7 @@
 // Owner-host candidate only. Never register this as an independent connector
 // tool. Host credentials, target and audit come from trusted private config.
 import {createHash} from 'node:crypto';
+import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {constants,openSync,fstatSync,lstatSync,readFileSync,closeSync,realpathSync} from 'node:fs';
 import {dirname,isAbsolute} from 'node:path';
 import {SOURCE_MEMBERSHIP_QUERY,WORKFLOW_UI_ID_QUERY,verifyWorkflowUiIds,exactWorkflows,externalInventory} from './audited-membership-host.mjs';
@@ -8,8 +9,9 @@ import {createMembershipConversionReader,createMembershipReadQuery,REPOSITORY_RE
 import {createDraftConversionPlan} from './membership-conversion-plan.mjs';
 import {createFixedMembershipConversionWriter,CONVERSION_MUTATION} from './membership-conversion-writer.mjs';
 // Capability is private to this audited host. There is no exported mint.
-const auditedPlans=new WeakSet();
+const auditedPlans=new WeakMap();
 export const isAuditedIsolatedConversionPlan=plan=>!!plan&&auditedPlans.has(plan);
+export function isAuditedIsolatedConversionBinding(plan,writeOnce,journal){const x=plan&&auditedPlans.get(plan);return !!x&&x.writeOnce===writeOnce&&x.journal===journal;}
 const fail=m=>{throw Error('Audited conversion host denied: '+m)};
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const canon=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
@@ -82,9 +84,9 @@ export async function prepareAuditedDraftConversionHost({target,backend,callRead
    if(doc===REPOSITORY_READ_QUERY&&eq(flags,['-f','owner='+t.owner,'-f','repo='+t.repo]))return exactRepo(await backend.gql(doc,...flags));
    if(doc===DRAFT_READ_QUERY&&eq(flags,['-f','itemId='+t.itemId]))return backend.gql(doc,...flags);
    if(doc===WORKFLOW_UI_ID_QUERY&&eq(flags,['-f','id='+t.projectId]))return backend.gql(doc,...flags);
-   if(doc===CONVERSION_MUTATION&&eq(flags,['-f','item='+t.itemId,'-f','repository='+t.repositoryId]))return backend.gql(doc,...flags);
    fail('native document not in fixed plan');
   },
+  async gqlWithApprovalDeadline(doc,flags,approvalDeadline){audit();if(doc!==CONVERSION_MUTATION||!eq(flags,['-f','item='+t.itemId,'-f','repository='+t.repositoryId]))fail('native conversion outside fixed scope');assertApprovalDeadline(approvalDeadline);return backend.gql(doc,...flags);},
   async gh(name,path,...args){audit();const repo=t.owner+'/'+t.repo;if(name!=='api'||args.length||!['repos/'+repo+'/actions/workflows?per_page=100&page=1','repos/'+repo+'/hooks?per_page=100&page=1','orgs/'+t.owner+'/hooks?per_page=100&page=1','orgs/'+t.owner+'/installations?per_page=100&page=1'].includes(path))fail('REST outside fixed audit scope');return backend.gh(name,path);}
  };
  async function soleOwner(){
@@ -111,7 +113,8 @@ export async function prepareAuditedDraftConversionHost({target,backend,callRead
  };
  const plan=await createDraftConversionPlan({target:t,readState});
  if(await journal.state(plan.intentKey)!==null)fail('intent previously claimed');
- const writer=createFixedMembershipConversionWriter({plan,target:t,backend:native});
- auditedPlans.add(plan);
- return Object.freeze({conversionPlan:plan,preflight:{verifiedReadOnly:true,projectId:t.projectId,repositoryId:t.repositoryId,expiresAt:first.expiresAt,auditSha256},async writeOnce(name,args){if(name!==plan.operation||await journal.state(plan.intentKey)!=='claimed')fail('exact durable conversion claim required');return writer(name,args);}});
+ const writer=createFixedMembershipConversionWriter({plan,target:t,backend:native,requireApprovalDeadline:true});
+ const writeOnce=async(name,args,approvalDeadline)=>{if(name!==plan.operation||await journal.state(plan.intentKey)!=='claimed')fail('exact durable conversion claim required');assertApprovalDeadline(approvalDeadline);return writer(name,args,approvalDeadline);};
+ auditedPlans.set(plan,Object.freeze({writeOnce,journal}));
+ return Object.freeze({conversionPlan:plan,preflight:{verifiedReadOnly:true,projectId:t.projectId,repositoryId:t.repositoryId,expiresAt:first.expiresAt,auditSha256},writeOnce});
 }

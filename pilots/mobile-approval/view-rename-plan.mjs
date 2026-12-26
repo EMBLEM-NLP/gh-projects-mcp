@@ -83,12 +83,18 @@ export function createFixedViewRenameWriter({plan,target,backend,delay=ms=>new P
  target=structuredClone(target??{});
  if(plan?.operation!=='gh_project_view_edit'||typeof plan.validate!=='function'||typeof plan.read!=='function'||typeof backend?.gql!=='function'||!node(target.viewId,'PVTV')||plan.display?.projectId!==target.projectId||plan.display.viewId!==target.viewId||plan.display.oldName!==target.oldName||plan.display.newName!==target.newName||typeof delay!=='function')fail('fixed trusted plan and backend required');
  let attempted=false;
- return async(name,args)=>{
+ return async(name,args,approvalDeadline)=>{
   if(attempted)fail('operation already attempted');
   plan.validate(name,args);
   if((await plan.read()).before!==true||attempted)fail('approved baseline changed or attempted');
   attempted=true;
-  const native=await backend.gql(VIEW_RENAME_MUTATION,'-f','view='+target.viewId,'-f','title='+target.newName);
+  const flags=['-f','view='+target.viewId,'-f','title='+target.newName];
+  // Actual owner hosts only accept the audited capability with an opaque
+  // host-minted consumed-challenge deadline. Plain injected gql remains an
+  // isolated synthetic test seam, not a production owner-host option.
+  const native=typeof backend.writeWithApproval==='function'
+   ?await backend.writeWithApproval(VIEW_RENAME_MUTATION,flags,approvalDeadline)
+   :await backend.gql(VIEW_RENAME_MUTATION,...flags);
   const ack=native?.data?.updateProjectV2View?.projectV2View;
   if((native?.errors!==undefined&&(!Array.isArray(native.errors)||native.errors.length))||ack?.id!==target.viewId||ack.name!==target.newName)return {ok:false};
   // Bounded read-only reconciliation. No mutation retry, even on error.

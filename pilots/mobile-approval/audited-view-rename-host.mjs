@@ -5,6 +5,14 @@ import {constants,openSync,fstatSync,lstatSync,readFileSync,closeSync,realpathSy
 import {dirname,isAbsolute} from 'node:path';
 import {createMembershipReadQuery} from './membership-conversion-reader.mjs';
 import {createFixedViewRenameReader,createFixedViewRenamePlan,VIEW_RENAME_MUTATION} from './view-rename-plan.mjs';
+import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
+// Only a successful audited host preparation may mint the exact tuple.
+// Structural copies or a swapped backend, target or journal are not trusted.
+const auditedCapabilities=new WeakMap();
+export function isAuditedViewRenameCapability(plan,target,backend,journal){
+ const c=plan&&auditedCapabilities.get(plan);
+ return !!c&&c.target===target&&c.backend===backend&&c.journal===journal;
+}
 const fail=m=>{throw Error('Audited view rename denied: '+m)};
 const str=x=>typeof x==='string'&&x.length>0&&x.length<=1024;
 const digest=x=>createHash('sha256').update(x).digest('hex');
@@ -108,7 +116,7 @@ function verifyExternal(a,apps,t,time){
  }
 }
 export async function prepareAuditedViewRenameHost({target,backend,callRead,auditFile,auditSha256,journal,now=Date.now}={}){
- target=exactTarget(target);
+ target=Object.freeze(exactTarget(target));
  if(![backend?.gql,backend?.gh,callRead,journal?.state,journal?.claim,journal?.finish,now].every(x=>typeof x==='function'))fail('trusted native backend, read adapter, journal required');
  const cfg={target,file:auditFile,checksum:auditSha256,now};const initial=readAudit(cfg);await verifyScope(backend,target);
  const readState=createFixedViewRenameReader({target,callRead,query:createMembershipReadQuery(backend),backend,ownerRoot:()=> 'organization',
@@ -123,11 +131,21 @@ export async function prepareAuditedViewRenameHost({target,backend,callRead,audi
  const expected=['-f','view='+target.viewId,'-f','title='+target.newName];
  // The owner host constructs the existing fixed native writer using this
  // capability, not a generic backend. No call without the approval claim.
- const viewRenameBackend=Object.freeze({async gql(document,...flags){
-  if(attempted||document!==VIEW_RENAME_MUTATION||!eq(flags,expected)||await journal.state(plan.intentKey)!=='claimed')fail('exact durable claimed rename only');
-  // Refuse expired/tampered scope even after approval. Do not attempt again.
-  readAudit(cfg);if((await plan.read()).before!==true||attempted)fail('exact approved before state no longer matches');
-  attempted=true;return backend.gql(document,...flags);
- }});
+ const viewRenameBackend=Object.freeze({
+  async gql(){fail('exact durable claimed rename only');},
+  async writeWithApproval(document,flags,approvalDeadline){
+   if(attempted||document!==VIEW_RENAME_MUTATION||!eq(flags,expected)||await journal.state(plan.intentKey)!=='claimed')fail('exact durable claimed rename only');
+   assertApprovalDeadline(approvalDeadline);
+   readAudit(cfg);if((await plan.read()).before!==true||attempted||await journal.state(plan.intentKey)!=='claimed')fail('exact approved before state no longer matches');
+   // The final async preflight may span a long sequence of native reads.
+   // Recheck both independently pinned audit age and consumed challenge
+   // deadline immediately before the single backend mutation, without an
+   // intervening await. An expired claim is terminal; never retry.
+   if(attempted)fail('exact approved write already attempted');
+   readAudit(cfg);assertApprovalDeadline(approvalDeadline);
+   attempted=true;return backend.gql(document,...flags);
+  }
+ });
+ auditedCapabilities.set(plan,Object.freeze({target,backend:viewRenameBackend,journal}));
  return Object.freeze({viewRenamePlan:plan,viewRenameTarget:target,viewRenameBackend,preflight:Object.freeze({verifiedReadOnly:true,projectId:target.projectId,viewId:target.viewId,controlViewId:target.controlViewId,oldName:target.oldName,newName:target.newName,ownerAuditSha256:auditSha256,expiresAt:initial.expiresAt})});
 }

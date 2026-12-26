@@ -78,7 +78,7 @@ import {encodeCBOR} from '@levischuck/tiny-cbor';
 import {createOwnerCanaryHost} from './owner-canary-host.mjs';
 import {openCanaryJournal} from './canary-journal.mjs';
 import {createApprovalProposalSurface} from '../../lib/approval-proposal-surface.mjs';
-import {prepareAuditedViewRenameHost,VIEW_RENAME_SCOPE_QUERY,VIEW_RENAME_WORKFLOW_QUERY} from './audited-view-rename-host.mjs';
+import {prepareAuditedViewRenameHost,isAuditedViewRenameCapability,VIEW_RENAME_SCOPE_QUERY,VIEW_RENAME_WORKFLOW_QUERY} from './audited-view-rename-host.mjs';
 const origin='https://fixture.example.ts.net:8444',host='fixture.example.ts.net:8444',connectorHost='127.0.0.1:8771',ownerLogin='owner@example.test',secret='X'.repeat(43),grant='Y'.repeat(32),operation='gh_project_view_edit';
 const tools=JSON.parse(readFileSync(new URL('../../contracts/tools.json',import.meta.url),'utf8')).tools;
 const sha=b=>createHash('sha256').update(b).digest();
@@ -105,7 +105,7 @@ function audit(){
 }
 function setup(t){
  const f=fixture();f.backing.workflows=[structuredClone(workflow)];const directory=mkdtempSync(join(tmpdir(),'audited-view-rename-')),auditPath=join(directory,'owner-audit.json');let journal=openCanaryJournal(directory),now=Date.parse(timestamp)+60000,currentAudit=audit(),auditSha;
- let reads=0,apps=structuredClone(appRaw),scopeMode='ok',externalMode='ok';
+ let reads=0,apps=structuredClone(appRaw),scopeMode='ok',externalMode='ok',preparedPlan,claimedInstallations=0,expireAfterClaimed=0,expiryTime=0;
  t.after(()=>{journal.close();rmSync(directory,{recursive:true,force:true});});
  const native=f.backend;
  const backend={gql(document,...flags){
@@ -123,17 +123,22 @@ function setup(t){
    let data;
    if(path.includes('/actions/workflows'))data={total_count:externalMode==='actions'?1:0,workflows:externalMode==='actions'?[{id:1}]:[]};
    else if(path.includes('/hooks'))data=[];
-   else if(path.includes('/installations'))data={total_count:1,installations:[apps]};
+   else if(path.includes('/installations')){
+    data={total_count:1,installations:[apps]};
+    if(preparedPlan&&await journal.state(preparedPlan.intentKey)==='claimed'){
+     if(++claimedInstallations===expireAfterClaimed)now=expiryTime;
+    }
+   }
    else throw Error('unexpected external request');
    return {status:0,stdout:JSON.stringify(data)};
   }};
  function writeAudit(){const bytes=Buffer.from(JSON.stringify(currentAudit));writeFileSync(auditPath,bytes,{mode:0o600});auditSha=createHash('sha256').update(bytes).digest('hex');}
  writeAudit();
- const prepare=(extra={})=>prepareAuditedViewRenameHost({target,backend,callRead:f.callRead,auditFile:auditPath,auditSha256:auditSha,journal,now:()=>now,...extra});
- return {...f,backend,prepare,auditPath,writeAudit,get auditSha(){return auditSha},get audit(){return currentAudit},set audit(v){currentAudit=v},set now(v){now=v},set apps(v){apps=v},set scopeMode(v){scopeMode=v},set externalMode(v){externalMode=v},journal:()=>journal,calls:()=>f.backing.mutations??0,reads:()=>reads,restart(){journal.close();journal=openCanaryJournal(directory);}};
+ const prepare=async(extra={})=>{const p=await prepareAuditedViewRenameHost({target,backend,callRead:f.callRead,auditFile:auditPath,auditSha256:auditSha,journal,now:()=>now,...extra});preparedPlan=p.viewRenamePlan;return p;};
+ return {...f,backend,prepare,auditPath,writeAudit,get auditSha(){return auditSha},get audit(){return currentAudit},set audit(v){currentAudit=v},get clock(){return now},set now(v){now=v},expireOnClaimedInstallations(count,time){expireAfterClaimed=count;expiryTime=time},get claimedInstallations(){return claimedInstallations},set apps(v){apps=v},set scopeMode(v){scopeMode=v},set externalMode(v){externalMode=v},journal:()=>journal,calls:()=>f.backing.mutations??0,reads:()=>reads,restart(){journal.close();journal=openCanaryJournal(directory);}};
 }
 async function route(f){
- const prepared=await f.prepare(),cfg={origin,ownerLogin,principal:'fixture-private-connector',audience:'fixture-audited-rename',connectorHost,connectorSecret:secret,grant,credentialStore:fixtureKey().store,journal:f.journal()};
+ const prepared=await f.prepare(),cfg={origin,ownerLogin,principal:'fixture-private-connector',audience:'fixture-audited-rename',connectorHost,connectorSecret:secret,grant,credentialStore:fixtureKey().store,journal:f.journal(),now:()=>f.clock};
  const credentials=fixtureKey();cfg.credentialStore=credentials.store;
  let svc=createOwnerCanaryHost({...cfg,viewRenamePlan:prepared.viewRenamePlan,viewRenameTarget:prepared.viewRenameTarget,viewRenameBackend:prepared.viewRenameBackend});
  const transport={},args={owner:target.owner,number:target.number,viewName:target.oldName,name:target.newName};
@@ -142,7 +147,7 @@ async function route(f){
  }
  const surface=createApprovalProposalSurface({protectedTools:tools,protectedRead:async()=>({content:[{type:'text',text:'read'}]}),authenticatedSession:async c=>c===transport?transport:null,bridge:{request:async(_s,n,a)=>{const r=await call('connector','/proposal',{name:n,arguments:a});if(r.code!==200)throw Error('proposal refused');return r.data;}},proposalOperation:operation,enableViewRename:true});
  const submit=async()=>{const p=JSON.parse((await surface.call({name:operation,arguments:args},transport)).content[0].text);assert.equal(p.mutated,false);return '/api/operator/review/'+new URL(p.approvalUrl).pathname.split('/').at(-1);};
- return {prepared,credentials,call,surface,submit};
+ return {prepared,credentials,call,surface,submit,cfg,transport,args};
 }
 test('audited host prepares read-only; fixed native writer denies before durable claim or wrong query',async t=>{
  const f=setup(t),prepared=await f.prepare();
@@ -186,4 +191,47 @@ test('wrong native acknowledgement after audited signed decision remains uncerta
  const f=setup(t),r=await route(f),path=await r.submit(),review=(await r.call('operator',path)).data;
  f.backing.badAck=true;assert.equal((await r.call('operator',path+'/decision',{decision:'approve',assertion:r.credentials.signed(review)})).data.status,'uncertain');
  assert.equal(f.calls(),1);assert.equal(await f.journal().state(r.prepared.viewRenamePlan.intentKey),'uncertain');await assert.rejects(r.submit());f.restart();await assert.rejects(f.prepare());assert.equal(f.calls(),1);
+});
+
+test('audited branded tuple is bound to exact plan, target, backend and journal; structural swap denied',async t=>{
+ const f=setup(t),r=await route(f),p=r.prepared,cfg=r.cfg;
+ assert.equal(isAuditedViewRenameCapability(p.viewRenamePlan,p.viewRenameTarget,p.viewRenameBackend,f.journal()),true);
+ assert.ok(Object.isFrozen(p.viewRenamePlan));assert.ok(Object.isFrozen(p.viewRenameTarget));assert.ok(Object.isFrozen(p.viewRenameBackend));
+ for(const extra of [
+  {viewRenamePlan:{...p.viewRenamePlan}},
+  {viewRenameTarget:{...p.viewRenameTarget}},
+  {viewRenameBackend:{...p.viewRenameBackend}},
+  {journal:{...f.journal()}},
+  {target:{}},{draftCreationPlan:{}},{membershipAddPlan:{}},{writeOnce:async()=>({ok:true})}
+ ])assert.throws(()=>createOwnerCanaryHost({...cfg,viewRenamePlan:p.viewRenamePlan,viewRenameTarget:p.viewRenameTarget,viewRenameBackend:p.viewRenameBackend,...extra}),/exclusive fixed/);
+ for(const [name,arguments_] of [['gh_project_view_create',{owner:target.owner,number:target.number,views:[{name:'wrong'}]}],['gh_project_item_edit',{}],['gh_project_draft_convert',{}]])await assert.rejects(r.surface.call({name,arguments:arguments_},r.transport));
+ for(const extra of [{name:'wrong'},{viewName:'wrong'},{filter:'is:issue'},{groupBy:'Status'},{layout:'board'},{visibleFieldIds:['bad']},{showHierarchy:true},{confirm:true}]){
+  await assert.rejects(r.surface.call({name:operation,arguments:{...r.args,...extra}},r.transport));
+  assert.equal((await r.call('connector','/proposal',{name:operation,arguments:{...r.args,...extra}})).code,409);
+ }
+ await assert.rejects(p.viewRenameBackend.writeWithApproval(VIEW_RENAME_MUTATION,['-f','view='+target.viewId,'-f','title='+target.newName],{}),/durable claimed/);
+ assert.equal(f.calls(),0);
+});
+for(const expire of ['approval','audit'])test('post-claim final native read outlives '+expire+' deadline, no write and terminal uncertain',async t=>{
+ const f=setup(t),r=await route(f),path=await r.submit(),review=(await r.call('operator',path)).data;
+ // The 4th installation inventory occurs at the end of the second full
+ // post-claim read, after the first writer pre-check and inside the
+ // capability's final check. This is later than gate scope verification.
+ f.expireOnClaimedInstallations(4,expire==='approval'?review.expiresAt+1:Date.parse(f.audit.expiresAt)+1);
+ const result=await r.call('operator',path+'/decision',{decision:'approve',assertion:r.credentials.signed(review)});
+ assert.equal(result.data.status,'uncertain');assert.equal(f.claimedInstallations>=4,true);assert.equal(f.calls(),0);assert.equal(await f.journal().state(r.prepared.viewRenamePlan.intentKey),'uncertain');
+ await assert.rejects(r.submit());f.restart();assert.equal(await f.journal().state(r.prepared.viewRenamePlan.intentKey),'uncertain');
+});
+test('approved review with changed exact baseline refuses before claim, no retry',async t=>{
+ const f=setup(t),r=await route(f),path=await r.submit(),review=(await r.call('operator',path)).data;
+ f.backing.nativeViews[1].filter='is:pr';f.syncViews();
+ assert.equal((await r.call('operator',path+'/decision',{decision:'approve',assertion:r.credentials.signed(review)})).code,409);
+ assert.equal(f.calls(),0);assert.equal(await f.journal().state(r.prepared.viewRenamePlan.intentKey),null);
+ await assert.rejects(r.submit());
+});
+test('incomplete nested readback after approved native invocation remains uncertain, no replay',async t=>{
+ const f=setup(t),r=await route(f),path=await r.submit(),review=(await r.call('operator',path)).data;
+ f.backing.incompleteAfterWrite=true;
+ const result=await r.call('operator',path+'/decision',{decision:'approve',assertion:r.credentials.signed(review)});
+ assert.equal(result.data.status,'uncertain');assert.equal(f.calls(),1);assert.equal(await f.journal().state(r.prepared.viewRenamePlan.intentKey),'uncertain');await assert.rejects(r.submit());f.restart();assert.equal(f.calls(),1);
 });
