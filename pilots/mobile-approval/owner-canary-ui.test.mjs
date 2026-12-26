@@ -9,9 +9,10 @@ const origin='https://fixture.example.ts.net:8444',path='/approval/00000000-0000
 const good={enrolled:true,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED',scope:'one fixed exact project membership addition'};
 async function setup(initial,serviceOrigin=origin){
  let now=1000, reqs=[],timers=[],response=initial;
- const els=Object.fromEntries(['scope','state','pending','refresh','expiry','message','enrollCard','code','enroll'].map(k=>[k,{hidden:true,textContent:'',href:'',removeAttribute(n){this[n]=''}}]));
+ const el=()=>({hidden:true,textContent:'',href:'',disabled:false,children:[],removeAttribute(n){this[n]=''},append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
+ const els=Object.fromEntries(['scope','state','pending','refresh','expiry','message','enrollCard','code','enroll','connectorInstructions','ownerInstructions','ownerActions','actionState','actionList'].map(k=>[k,el()]));
  class Clock extends Date{static now(){return now;}}
- const context={document:{getElementById:k=>els[k]},location:{origin:serviceOrigin,hash:'',pathname:'/'},Date:Clock,URL,setTimeout:fn=>{timers.push(fn);return timers.length-1;},clearTimeout:()=>{},fetch:async(path,opts)=>{reqs.push({path,opts});const value=await response;return {ok:true,json:async()=>value}},atob,btoa};
+ const context={document:{getElementById:k=>els[k],createElement:el},location:{origin:serviceOrigin,hash:'',pathname:'/'},Date:Clock,URL,setTimeout:fn=>{timers.push(fn);return timers.length-1;},clearTimeout:()=>{},fetch:async(path,opts)=>{reqs.push({path,opts});const value=await (typeof response==='function'?response(path,opts):response);return value?.httpFail?{ok:false}:{ok:true,json:async()=>value}},atob,btoa};
  vm.runInNewContext(source,context);await new Promise(setImmediate);
  return {els,reqs,timers,update:async (v)=>{response=v;await els.refresh.onclick();},time:t=>now=t,call:()=>els.refresh.onclick(),setResponse:v=>response=v};
 }
@@ -28,4 +29,33 @@ const seq=await setup(good);let resolve;seq.setResponse(new Promise(r=>resolve=r
 for(const o of [f,g,no,timer,seq])for(const req of o.reqs){assert.equal(req.path,'/api/canary/status');assert.equal(req.opts.method,'GET');assert.equal(req.opts.credentials,'same-origin');assert.equal(req.opts.cache,'no-store');}
 assert.ok(HTML.includes("Bookmark this specific service's root page"));
 const membershipOrigin='https://fixture.example.ts.net:8445';const member=await setup({...good,pending:membershipOrigin+path},membershipOrigin);assert.equal(member.els.pending.hidden,false);assert.equal(member.els.pending.href,membershipOrigin+path);assert.ok(member.els.scope.textContent.includes(membershipOrigin));await member.update(good);assert.equal(member.els.pending.hidden,true);assert.equal(member.els.pending.href,'');
+});
+
+const action=(id='date-1',intentState=null)=>({id,title:'<Synthetic title>',field:'Implemented',date:'2026-12-25',intentState,requiresFreshPreflight:true});
+const ownerState={enrolled:true,pending:null,pendingExpiresAt:null,diagnostic:'NOT_STARTED',scope:'two explicitly configured owner-local DATE actions',configuredActions:[action(),action('date-2')],proposalQuarantined:false};
+const btn=(f,i=0)=>f.els.actionList.children[i].children[1];
+const receipt={status:'awaiting-operator-review',mutated:false,id:path.split('/').at(-1),approvalUrl:origin+path,expiresAt:180000};
+test('owner-local list is inert on initial load, explicit click makes only one prepare and then GET',async()=>{
+ const f=await setup(ownerState);assert.equal(f.els.ownerActions.hidden,false);assert.equal(f.els.connectorInstructions.hidden,true);assert.equal(f.els.ownerInstructions.hidden,false);
+ assert.equal(f.reqs.length,1);assert.equal(btn(f).disabled,false);assert.equal(f.els.actionList.children[0].children[0].textContent.includes('<Synthetic title>'),true);
+ const first=btn(f),second=btn(f,1);f.setResponse((p)=>p.endsWith('/prepare')?receipt:{...ownerState,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED'});
+ await Promise.all([first.onclick(),second.onclick(),first.onclick()]);
+ assert.deepEqual(f.reqs.map(r=>[r.path,r.opts.method]),[['/api/canary/status','GET'],['/api/canary/prepare','POST'],['/api/canary/status','GET']]);
+ assert.deepEqual(JSON.parse(f.reqs[1].opts.body),{action:'date-1'});assert.equal(f.els.pending.hidden,false);assert.equal(f.els.pending.href,origin+path);assert.equal(btn(f).disabled,true);
+});
+test('quarantine, pending, invalid metadata, unenrolled, uncertain or unavailable all refuse prepare',async()=>{
+ const cases=[{...ownerState,proposalQuarantined:true},{...ownerState,pending:origin+path,pendingExpiresAt:180000},{...ownerState,configuredActions:[action(),action('date-2','uncertain')]},{...ownerState,configuredActions:[action(),action('date-2','claimed')]},{...ownerState,configuredActions:[action(),action('date-2','unavailable')]},{...ownerState,enrolled:false},{...ownerState,diagnostic:'DECISION_UNCERTAIN'},{...ownerState,diagnostic:'REVIEW_PREPARED'},{...ownerState,diagnostic:'unrecognized'},{...ownerState,diagnostic:'DECISION_EXECUTED'},{...ownerState,configuredActions:[action(),action()]},{...ownerState,configuredActions:[{...action(),date:'2026-02-30'}]},{...ownerState,proposalQuarantined:undefined}];
+ for(const state of cases){const f=await setup(state);for(const row of f.els.actionList.children){assert.equal(row.children[1].disabled,true);await row.children[1].onclick();}assert.equal(f.reqs.length,1);}
+ const verified=await setup({...ownerState,configuredActions:[action('date-1','verified'),action('date-2')]});assert.equal(btn(verified).disabled,true);assert.equal(btn(verified,1).disabled,false);
+});
+test('unknown prepare acknowledgement is sticky, no automatic retry or navigation',async()=>{
+ for(const bad of [{httpFail:true},{...receipt,approvalUrl:'https://evil.test'+path},{...receipt,mutated:true}]){
+  const f=await setup(ownerState);const stale=btn(f);f.setResponse(bad);await stale.onclick();assert.equal(f.reqs.length,2);assert.match(f.els.actionState.textContent,/Do not retry/);
+  await f.update(ownerState);for(const row of f.els.actionList.children){assert.equal(row.children[1].disabled,true);await row.children[1].onclick();}await stale.onclick();
+  assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);assert.equal(f.els.pending.hidden,true);
+ }
+});
+test('valid prepare but missing follow-up review status never enables the next action',async()=>{
+ const f=await setup(ownerState);f.setResponse((p)=>p.endsWith('/prepare')?receipt:ownerState);await btn(f).onclick();assert.match(f.els.actionState.textContent,/Do not retry/);assert.equal(f.els.pending.hidden,true);
+ await f.update(ownerState);assert.equal(btn(f).disabled,true);assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);
 });

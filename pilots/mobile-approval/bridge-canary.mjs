@@ -2,6 +2,7 @@
 // Host callbacks must be supplied by authenticated transport and exact GitHub reads.
 // Never register the operator decision API as a model-facing tool.
 import {createHash} from 'node:crypto';
+import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 const deny=m=>{throw Error('Canary bridge denied: '+m)};
@@ -40,11 +41,11 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  }
  // Only this callback is able to invoke the backend through the consumed
  // WebAuthn gate. Any uncertain result is terminal, even if readback matches.
- async function invoke(name,a){
-  exactArgs(name,a);
+ async function invoke(name,a,approvalDeadline){
+  exactArgs(name,a);assertApprovalDeadline(approvalDeadline);
   if(await journal.claim(intentKey)!==true)deny('intent already claimed or journal unavailable');
   let ack=false;
-  try{const r=await writeOnce(name,a);ack=r?.ok===true;}catch{}
+  try{assertApprovalDeadline(approvalDeadline);const r=await writeOnce(name,a,approvalDeadline);ack=r?.ok===true;}catch{}
   let observed=null;
   try{observed=(await read()).value;}catch{}
   const result=ack&&observed===to?'verified':'uncertain';

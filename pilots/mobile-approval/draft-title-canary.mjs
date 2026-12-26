@@ -5,6 +5,7 @@ import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
 import {confirmDraftCreationAcknowledgement} from './draft-creation-receipt.mjs';
+import {isAuditedLabelAssignmentBinding} from './audited-label-assignment.mjs';
 import {isAuditedLabelBinding} from './audited-label-host.mjs';
 import {isAuditedIsolatedConversionBinding} from './audited-draft-conversion-host.mjs';
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -33,17 +34,18 @@ export function createDraftTitlePlan({target,callRead}={}){
  }
  return Object.freeze({intentKey,display,validate,read});
 }
-export function createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,authenticateCaller,authenticateOperator,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=180000,enableOfflineConversion=false,enableIsolatedConversion=false,enableIsolatedLabel=false}={}){
+export function createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,authenticateCaller,authenticateOperator,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=180000,enableOfflineConversion=false,enableIsolatedConversion=false,enableIsolatedLabel=false,enableIsolatedLabelAssignment=false}={}){
  if(!str(principal)||!str(audience)||![plan?.validate,plan?.read,journal?.claim,journal?.finish,journal?.state,authenticateCaller,authenticateOperator,writeOnce].every(f=>typeof f==='function'))deny('trusted host configuration required');
  const membership=plan.operation==='gh_project_item_add'||plan.operation==='gh_project_draft_convert'||plan.operation==='gh_project_item_move';
  if(membership&&![plan.decodeAcknowledgement,plan.confirmAcknowledgement].every(f=>typeof f==='function'))deny('operation-specific acknowledgement callbacks required');
  if(typeof enableOfflineConversion!=='boolean'||enableOfflineConversion&&plan.operation!=='gh_project_draft_convert')deny('offline conversion requires an exact conversion plan');
  if(typeof enableIsolatedConversion!=='boolean'||enableIsolatedConversion&&(enableOfflineConversion||!isAuditedIsolatedConversionBinding(plan,writeOnce,journal)))deny('isolated conversion capability required');
  if(typeof enableIsolatedLabel!=='boolean'||enableIsolatedLabel&&(enableOfflineConversion||enableIsolatedConversion||!isAuditedLabelBinding(plan,writeOnce,journal)))deny('isolated label capability required');
+ if(typeof enableIsolatedLabelAssignment!=='boolean'||enableIsolatedLabelAssignment&&(enableOfflineConversion||enableIsolatedConversion||enableIsolatedLabel||!isAuditedLabelAssignmentBinding(plan,writeOnce,journal)))deny('isolated label assignment capability required');
  const offlineCandidateOperation=enableOfflineConversion?'gh_project_draft_convert':undefined;
  const ctx=Object.freeze({principal,audience}),same=c=>c?.principal===principal&&c?.audience===audience;
  async function auth(fn,session){if(!same(await fn(session)))deny('authenticated caller required');return ctx;}
- const workflow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,offlineCandidateOperation,isolatedConversionPlan:enableIsolatedConversion?plan:undefined,isolatedLabelPlan:enableIsolatedLabel?plan:undefined,
+ const workflow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,offlineCandidateOperation,isolatedConversionPlan:enableIsolatedConversion?plan:undefined,isolatedLabelPlan:enableIsolatedLabel?plan:undefined,isolatedLabelAssignmentPlan:enableIsolatedLabelAssignment?plan:undefined,
   resolveScope:async a=>{if(!same(a))deny('wrong caller');plan.validate(a.name,a.arguments);const s=await plan.read();if(!s.before)deny('operation precondition no longer matches');return{allowed:true,fingerprint:s.fingerprint};},
   invoke:async(name,args,approvalDeadline)=>{plan.validate(name,args);assertApprovalDeadline(approvalDeadline);if(await journal.claim(plan.intentKey)!==true)deny('already claimed');let ack=null,verified=false;try{assertApprovalDeadline(approvalDeadline);ack=await writeOnce(name,args,approvalDeadline);}catch{}if(plan.operation==='gh_project_item_create'){try{verified=(await confirmDraftCreationAcknowledgement({ack,read:()=>plan.read()})).verified===true;}catch{}}else if(membership){try{const decoded=plan.decodeAcknowledgement(ack);if(decoded?.ok===true)verified=(await plan.confirmAcknowledgement({ack:decoded,read:()=>plan.read()})).verified===true;}catch{}}else if(enableIsolatedLabel){try{verified=plan.verifyAcknowledgement(ack,await plan.read())===true;}catch{}}else{let after=false;try{after=(await plan.read()).after===true;}catch{}verified=ack?.ok===true&&after;}try{if(await journal.finish(plan.intentKey,verified?'verified':'uncertain')!==true)verified=false;}catch{verified=false;}return{status:verified?'verified':'uncertain',retryAllowed:false};}});
  return Object.freeze({

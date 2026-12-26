@@ -1,23 +1,24 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {generateKeyPairSync,createPublicKey,sign,verify} from 'node:crypto';
+import {generateKeyPairSync,createPublicKey,sign,verify,createHash,randomBytes} from 'node:crypto';
 import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {Readable} from 'node:stream';import {encodeCBOR} from '@levischuck/tiny-cbor';import {createOwnerCanaryHost} from './owner-canary-host.mjs';
 import {readProjectItemFieldValues,readProjectItems} from '../../lib/project-reads.mjs';
 import {GhCliBackend,GitHubApiBackend} from '../../lib/github-backend.mjs';
 import {createAuditedDatePlan,createDateReadback,validGregorianDate,DATE_MUTATION} from './audited-date-plan.mjs';
-import {createExclusiveDateOwnerEntry} from './date-owner-mode.mjs';import {createApprovalDispatcher} from './approval-dispatcher.mjs';
+import {createExclusiveDateOwnerEntry} from './date-owner-mode.mjs';import {createFixedOwnerPlanRegistry} from './fixed-owner-plan-registry.mjs';import {createStatusApprovalBridge} from './bridge-canary.mjs';import {createApprovalDispatcher} from './approval-dispatcher.mjs';
 import {openCanaryJournal} from './canary-journal.mjs';import {openCredentialStore} from './credential-store.mjs';
 const t={owner:'FIXTURE',number:22,projectId:'PVT_DATE',itemId:'PVTI_TARGET',itemType:'ISSUE',contentId:'I_TARGET',title:'Completed canary',controlItemId:'PVTI_CONTROL',controlType:'ISSUE',controlContentId:'I_CONTROL',controlTitle:'Control issue',dateFieldId:'PVTF_IMPLEMENTED',dateFieldName:'Implemented',controlDateFieldId:'PVTF_COMPLETED',controlDateFieldName:'Completed',statusFieldId:'PVTF_STATUS',doneOptionId:'option-done',date:'2026-12-25'};
 const args={owner:t.owner,number:t.number,projectId:t.projectId,itemId:t.itemId,fieldId:t.dateFieldId,valueType:'date',value:t.date};
 const context={principal:'fixture-owner',audience:'date-fixture'},origin='https://fixture.invalid',rpID='fixture.invalid',credentialId='Zml4dHVyZQ';
 const page=nodes=>({totalCount:nodes.length,nodes,pageInfo:{hasNextPage:false,endCursor:null}}),clone=structuredClone;
-const catalog=[{id:t.dateFieldId,name:t.dateFieldName,dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:t.controlDateFieldId,name:t.controlDateFieldName,dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:t.statusFieldId,name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,type:'ProjectV2SingleSelectField',options:[{id:t.doneOptionId,name:'Done',color:'GREEN',description:''},{id:'todo',name:'Todo',color:'GRAY',description:''}]},{id:'PVTF_TITLE',name:'Title',dataType:'TITLE',isIssueField:false,type:'ProjectV2Field'}];
+const makeCatalog=t=>[{id:t.dateFieldId,name:t.dateFieldName,dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:t.controlDateFieldId,name:t.controlDateFieldName,dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:t.statusFieldId,name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,type:'ProjectV2SingleSelectField',options:[{id:t.doneOptionId,name:'Done',color:'GREEN',description:''},{id:'todo',name:'Todo',color:'GRAY',description:''}]},{id:'PVTF_TITLE',name:'Title',dataType:'TITLE',isIssueField:false,type:'ProjectV2Field'}];
 const date=(fieldId,name,value)=>({__typename:'ProjectV2ItemFieldDateValue',date:value,field:{id:fieldId,name}});
-const status=(optionId,name,color)=>({__typename:'ProjectV2ItemFieldSingleSelectValue',optionId,name,color,field:{id:t.statusFieldId,name:'Status'}});
 const title=v=>({__typename:'ProjectV2ItemFieldTextValue',text:v,field:{id:'PVTF_TITLE',name:'Title'}});
 const views=[{id:'PVTV_DEFAULT',name:'View 1',layout:'TABLE_LAYOUT',visibleFields:[]}];
 const metaR=(id,number,title)=>({id,number,title,url:'https://github.com/FIXTURE/repo/issues/'+number,state:'closed',stateReason:'completed',labels:[],assignees:[],type:null,milestone:null,parent:null,subIssuesSummary:{total:0},subIssues:page([]),blockedBy:page([]),blocking:page([]),dependencyStatus:{blockedBy:{availability:'complete'},blocking:{availability:'complete'}},unavailable:[]});
 const makeRow=(id,contentId,number,name,values)=>({id,type:'ISSUE',isArchived:false,createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',content:{__typename:'Issue',id:contentId,number,title:name,body:'Exact body '+number,url:'https://github.com/FIXTURE/repo/issues/'+number,state:'CLOSED',repository:{nameWithOwner:'FIXTURE/repo'}},fieldValues:page(values)});
-function fixture(){
+function fixture(target=t){
+ const t=target,catalog=makeCatalog(t);const status=(optionId,name,color)=>({__typename:'ProjectV2ItemFieldSingleSelectValue',optionId,name,color,field:{id:t.statusFieldId,name:'Status'}});
  const state={projectUpdatedAt:'2026-01-01T00:00:00Z',catalog:clone(catalog),views:clone(views),issues:[metaR(t.contentId,1,t.title),metaR(t.controlContentId,2,t.controlTitle)],items:[
   makeRow(t.itemId,t.contentId,1,t.title,[title(t.title),status(t.doneOptionId,'Done','GREEN'),date(t.controlDateFieldId,t.controlDateFieldName,'2026-12-24'),{__typename:'ProjectV2ItemFieldRepositoryValue'}]),
   makeRow(t.controlItemId,t.controlContentId,2,t.controlTitle,[title(t.controlTitle),status(t.doneOptionId,'Done','GREEN'),date(t.dateFieldId,t.dateFieldName,'2026-12-20'),date(t.controlDateFieldId,t.controlDateFieldName,'2026-12-21'),{__typename:'ProjectV2ItemFieldRepositoryValue'}])]};
@@ -115,4 +116,205 @@ for(const backendKind of ['gh-cli','github-api'])test('exact signed DATE plan th
  assert.equal(result.status,'executed');assert.equal(transportCalls,1);assert.equal(f.writes,1);
  assert.equal(await x.journal.state(x.plan.intentKey),'verified');
  await assert.rejects(x.dispatcher().request('caller','gh_project_item_edit',args));assert.equal(transportCalls,1);
+});
+
+function withSharedStatus(x){
+ const target={owner:'FIXTURE',projectId:'PVT_STATUS',itemId:'PVTI_STATUS',fieldId:'PVTF_STATUS',from:'TODO',to:'IN_PROGRESS'};
+ const expected={projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',value:target.to};
+ let current=target.from,writes=0,reads=0;
+ const bridge=createStatusApprovalBridge({...x.config,target,readCurrent:async()=>{
+  reads++;return {owner:target.owner,projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',optionIds:[target.from,target.to],value:current};
+ },writeOnce:async(n,a)=>{assert.equal(n,'gh_project_item_edit');assert.deepEqual(a,expected);writes++;current=a.value;return {ok:true};}});
+ const entry=Object.freeze({operation:'gh_project_item_edit',validate(n,a){if(n!=='gh_project_item_edit')throw Error('scope');assert.deepEqual(a,expected);return expected;},bridge});
+ const plans=[{entry,expectedArguments:expected},{entry:x.entry,expectedArguments:args}];
+ const create=()=>createFixedOwnerPlanRegistry({plans,origin,now:x.config.now,maxTtlMs:100});
+ return {expected,entry,plans,create,get current(){return current},get writes(){return writes},get reads(){return reads}};
+}
+test('same operation registry: real DATE and status bridge, shared durable credential/journal, exactly one pending, independent signed mutations',async tt=>{
+ const x=await setup(tt),s=withSharedStatus(x),d=s.create(),op='gh_project_item_edit';
+ assert.deepEqual(d.operations,[op]);
+ assert.throws(()=>createFixedOwnerPlanRegistry({plans:[...s.plans,s.plans[0]],origin,now:x.config.now,maxTtlMs:100}),/ambiguous/);
+ const baselineDateReads=x.f.calls.length;
+ await assert.rejects(d.request('caller',op,{...args,fieldId:s.expected.fieldId}),/unregistered/);
+ await assert.rejects(d.request('caller',op,{...args,approvalRecorded:true}),/unregistered/);
+ assert.equal(x.f.calls.length,baselineDateReads);assert.equal(s.reads,0);
+ await assert.rejects(d.request('intruder',op,s.expected));assert.equal(s.writes,0);
+ const first=await d.request('caller',op,s.expected);
+ assert.equal((await d.review('operator',first.id)).id,first.id);
+ await assert.rejects(d.request('caller',op,args),/pending limit/);
+ const old=await x.assertion(d,first.id);
+ assert.equal((await d.decide('operator',first.id,{decision:'approve',assertion:old})).status,'executed');
+ assert.equal(s.writes,1);assert.equal(s.current,'IN_PROGRESS');assert.equal(x.f.writes,0);
+ const second=await d.request('caller',op,args);
+ await assert.rejects(d.decide('operator',second.id,{decision:'approve',assertion:old}));
+ assert.equal(x.f.writes,0);
+ const fresh=await d.request('caller',op,args);
+ assert.equal((await d.decide('operator',fresh.id,{decision:'approve',assertion:await x.assertion(d,fresh.id)})).status,'executed');
+ assert.equal(x.f.writes,1);assert.equal(s.writes,1);assert.equal(await x.journal.state(x.plan.intentKey),'verified');
+ assert.equal((await x.config.getCredential(context)).counter,2);
+ await assert.rejects(s.create().request('caller',op,s.expected));await assert.rejects(s.create().request('caller',op,args));
+ assert.equal(x.f.writes,1);assert.equal(s.writes,1);
+});
+test('immutable registry snapshots, denied and expired date unblock status, no mutation on invalid auth',async tt=>{
+ const x=await setup(tt),s=withSharedStatus(x),op='gh_project_item_edit',fixed=structuredClone(s.expected);
+ const configured=[{entry:s.entry,expectedArguments:fixed},{entry:x.entry,expectedArguments:args}];
+ const d=createFixedOwnerPlanRegistry({plans:configured,origin,now:x.config.now,maxTtlMs:100});
+ fixed.value='OTHER';configured.length=0;
+ await assert.rejects(d.request('caller',op,fixed),/unregistered/);
+ let dateReview=await d.request('caller',op,args);
+ await assert.rejects(d.decide('intruder',dateReview.id,{decision:'deny'}));
+ await assert.rejects(d.request('caller',op,s.expected),/pending limit/);
+ assert.equal((await d.decide('operator',dateReview.id,{decision:'deny'})).status,'denied');
+ dateReview=await d.request('caller',op,args);const stale=await x.assertion(d,dateReview.id);x.expire();
+ await assert.rejects(d.decide('operator',dateReview.id,{decision:'approve',assertion:stale}));
+ const status=await d.request('caller',op,s.expected);
+ assert.equal((await d.decide('operator',status.id,{decision:'approve',assertion:await x.assertion(d,status.id)})).status,'executed');
+ assert.equal(x.f.writes,0);assert.equal(s.writes,1);assert.equal(await x.journal.state(x.plan.intentKey),null);
+});
+test('uncertain DATE receipt never retries, distinct status route remains separate and requires its own signed decision',async tt=>{
+ const x=await setup(tt),s=withSharedStatus(x),d=s.create(),op='gh_project_item_edit';x.f.mode='lost';
+ const pending=await d.request('caller',op,args);
+ assert.equal((await d.decide('operator',pending.id,{decision:'approve',assertion:await x.assertion(d,pending.id)})).status,'uncertain');
+ assert.equal(await x.journal.state(x.plan.intentKey),'uncertain');assert.equal(x.f.writes,1);
+ await assert.rejects(d.request('caller',op,args));await assert.rejects(s.create().request('caller',op,args));
+ const status=await d.request('caller',op,s.expected);assert.equal(s.writes,0);
+ assert.equal((await d.decide('operator',status.id,{decision:'approve',assertion:await x.assertion(d,status.id)})).status,'executed');
+ assert.equal(x.f.writes,1);assert.equal(s.writes,1);
+});
+test('fixed registry rejects normalization disagreement or unsafe action object before bridge invocation',()=>{
+ let calls=0;const bridge={request:async()=>{calls++;},review:async()=>{},decide:async()=>{}};
+ const entry={operation:'gh_project_item_edit',validate:(_n,a)=>({...a,extra:'changed'}),bridge};
+ assert.throws(()=>createFixedOwnerPlanRegistry({plans:[{entry,expectedArguments:{a:1}}],origin}),/normalization/);
+ const valid={...entry,validate:(_n,a)=>a};
+ assert.throws(()=>createFixedOwnerPlanRegistry({plans:[{entry:valid,expectedArguments:JSON.parse('{"__proto__":1}')}],origin}),/invalid JSON keys/);
+ assert.throws(()=>createFixedOwnerPlanRegistry({plans:[{entry:valid,expectedArguments:{get a(){throw Error('must not run')}}}],origin}),/invalid JSON property/);
+ assert.equal(calls,0);
+});
+
+test('concurrent requests for distinct same-name plans never produce two pending reviews',async tt=>{
+ const x=await setup(tt),s=withSharedStatus(x),d=s.create(),op='gh_project_item_edit';
+ const results=await Promise.allSettled([d.request('caller',op,args),d.request('caller',op,s.expected)]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ assert.match(results.find(r=>r.status==='rejected').reason.message,/pending limit/);
+ const review=results.find(r=>r.status==='fulfilled').value;
+ assert.equal((await d.decide('operator',review.id,{decision:'deny'})).status,'denied');
+ assert.equal(x.f.writes,0);assert.equal(s.writes,0);
+});
+
+test('unknown proposal receipt or throw quarantines strict session durably, no distinct later action or restart bypass',async tt=>{
+ for(const kind of ['malformed','throw']){
+  const dir=mkdtempSync(join(tmpdir(),'proposal-quarantine-')),j=openCanaryJournal(dir);
+  tt.after(()=>{j.close();rmSync(dir,{recursive:true,force:true});});
+  const key='f'.repeat(64),proposalQuarantine={state:async()=>await j.state(key)!==null,mark:async()=>{assert.equal(await j.claim(key),true);}};
+  let calls=0;
+  const entry={operation:'gh_project_item_edit',validate:(_n,a)=>a,bridge:{request:async()=>{calls++;if(kind==='throw')throw Error('ack lost');return {status:'awaiting-operator-review',id:'orphan',mutated:false};},review:async()=>{},decide:async()=>{}}};
+  const make=()=>createFixedOwnerPlanRegistry({plans:[{entry,expectedArguments:{id:'A'}},{entry,expectedArguments:{id:'B'}}],origin,proposalQuarantine});
+  const d=make();
+  await assert.rejects(d.request('owner',entry.operation,{id:'INVALID'}),/unregistered/);assert.equal(await d.isQuarantined(),false);assert.equal(calls,0);
+  await assert.rejects(d.request('owner',entry.operation,{id:'A'}));assert.equal(await d.isQuarantined(),true);assert.equal(await j.state(key),'claimed');
+  await assert.rejects(d.request('owner',entry.operation,{id:'B'}),/quarantined/);
+  await assert.rejects(make().request('owner',entry.operation,{id:'B'}),/quarantined/);
+  assert.equal(calls,1);
+ }
+});
+for(const outcome of ['verified','uncertain'])test('actual owner-local host two branded DATE plans, distinct signed decisions and no connector proposal route: '+outcome,async tt=>{
+ const dir=mkdtempSync(join(tmpdir(),'date-owner-local-host-')),journal=openCanaryJournal(dir),credentialStore=openCredentialStore(dir);
+ tt.after(()=>{journal.close();credentialStore.close();rmSync(dir,{recursive:true,force:true});});
+ let clock=1000;
+ const secondTarget={...t,number:23,projectId:'PVT_DATE_SECOND',itemId:'PVTI_SECOND',contentId:'I_SECOND',controlItemId:'PVTI_CONTROL_SECOND',controlContentId:'I_CONTROL_SECOND',dateFieldId:'PVTF_IMPLEMENTED_SECOND',controlDateFieldId:'PVTF_COMPLETED_SECOND',statusFieldId:'PVTF_STATUS_SECOND',title:'Second completed canary',controlTitle:'Second control',date:'2026-12-26'};
+ const first=fixture(),second=fixture(secondTarget),plans=[];
+ for(const [target,f] of [[t,first],[secondTarget,second]]){
+  const r=await createAuditedDatePlan({target,callRead:f.callRead,verifyIsolation:f.verifyIsolation,backend:f.backend,journal,now:()=>clock,fieldPageSize:2});
+  plans.push({datePlan:r.datePlan,writeOnce:r.writeOnce});
+ }
+ const ownerOrigin='https://fixture.invalid.ts.net:8445',hostname='fixture.invalid.ts.net',host=hostname+':8445',key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url');
+ const pub=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));
+ await credentialStore.storeCredential(context,{id,publicKey:pub,counter:0,transports:[]});
+ const cfg={origin:ownerOrigin,ownerLogin:'fixture-owner',principal:context.principal,audience:context.audience,connectorHost:'local-only',connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),journal,credentialStore,now:()=>clock,ownerLocalDatePlans:plans};
+ assert.throws(()=>createOwnerCanaryHost({...cfg,ownerLocalDatePlans:[{datePlan:{...plans[0].datePlan},writeOnce:plans[0].writeOnce}]}),/exclusive/);
+ assert.throws(()=>createOwnerCanaryHost({...cfg,ownerLocalDatePlans:[plans[0],plans[0]]}),/exclusive/);
+ assert.throws(()=>createOwnerCanaryHost({...cfg,writeOnce:async()=>{}}),/exclusive/);
+ const app=createOwnerCanaryHost(cfg);
+ async function call(side,url,payload,headers={}){
+  const req=Readable.from(payload===undefined?[]:[Buffer.from(JSON.stringify(payload))]);Object.assign(req,{url,method:payload===undefined?'GET':'POST',socket:{remoteAddress:'127.0.0.1'},headers:{host:side==='connector'?'local-only':host,...(side==='connector'?{authorization:'Bearer '+'X'.repeat(43)}:{'tailscale-user-login':'fixture-owner',origin:ownerOrigin}),'content-type':'application/json',...headers}});
+  const res={setHeader(){},end(b){this.body=b}};await app[side](req,res);return{code:res.statusCode,data:JSON.parse(res.body)};
+ }
+ async function signed(review){const h=b=>createHash('sha256').update(b).digest();const data=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:review.options.challenge,origin:ownerOrigin,crossOrigin:false})),counter=(await credentialStore.getCredential(context)).counter,c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([h(hostname),Buffer.from([5]),c]);return {id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:data.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,h(data)]),key.privateKey).toString('base64url')}};}
+ let state=(await call('operator','/api/canary/status')).data;
+ assert.equal(state.enrolled,true);assert.equal(state.pending,null);assert.equal(state.proposalQuarantined,false);assert.deepEqual(state.configuredActions.map(a=>a.id),['date-1','date-2']);
+ assert.equal((await call('connector','/proposal',{name:'gh_project_item_edit',arguments:args})).code,404);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'},{'tailscale-user-login':'intruder'})).code,403);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'},{origin:'https://other.invalid'})).code,403);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-1',arguments:args})).code,409);
+ const prepare=async action=>{const r=await call('operator','/api/canary/prepare',{action});assert.equal(r.code,200);return r.data;};
+ let r=await prepare('date-1');assert.equal(r.mutated,false);state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,r.approvalUrl);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-2'})).code,409);
+ assert.equal((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'deny'})).data.status,'denied');
+ assert.equal(first.writes,0);assert.equal(second.writes,0);
+ r=await prepare('date-1');const stale=await signed((await call('operator','/api/operator/review/'+r.id)).data);
+ clock+=180001;
+ assert.notEqual((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:stale})).code,200);
+ assert.equal(first.writes,0);
+ r=await prepare('date-1');let review=(await call('operator','/api/operator/review/'+r.id)).data;
+ assert.equal(review.display.dateFieldName,'Implemented');assert.equal(review.display.newDate,t.date);
+ if(outcome==='uncertain')first.mode='lost';
+ const receipt=(await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:await signed(review)})).data;
+ assert.equal(receipt.status,outcome==='verified'?'executed':'uncertain');
+ assert.equal(first.writes,1);assert.equal(second.writes,0);
+ state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,null);assert.equal(state.configuredActions[0].intentState,outcome);
+ if(outcome==='uncertain'){
+  assert.equal(state.proposalQuarantined,true);
+  assert.equal((await first.callRead('gh_project_item_list',{owner:t.owner,number:t.number,itemId:t.itemId,fieldValuesPageSize:50})).content.length,1);
+  assert.equal((await plans[0].datePlan.read()).after,true);
+  assert.equal(await journal.state(plans[0].datePlan.intentKey),'uncertain');
+  assert.equal((await call('operator','/api/canary/prepare',{action:'date-2'})).code,409);
+  const reconstructed=createOwnerCanaryHost(cfg);
+  const req=Readable.from([Buffer.from(JSON.stringify({action:'date-2'}))]);Object.assign(req,{url:'/api/canary/prepare',method:'POST',socket:{remoteAddress:'127.0.0.1'},headers:{host,'tailscale-user-login':'fixture-owner',origin:ownerOrigin,'content-type':'application/json'}});const res={setHeader(){},end(b){this.body=b}};await reconstructed.operator(req,res);
+  assert.equal(res.statusCode,409);assert.equal(first.writes,1);assert.equal(second.writes,0);assert.equal((await credentialStore.getCredential(context)).counter,1);
+  return;
+ }
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'})).code,409);
+ r=await prepare('date-2');review=(await call('operator','/api/operator/review/'+r.id)).data;assert.equal(review.display.projectId,secondTarget.projectId);
+ assert.equal((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:await signed(review)})).data.status,'executed');
+ assert.equal(first.writes,1);assert.equal(second.writes,1);assert.equal((await credentialStore.getCredential(context)).counter,2);
+ assert.deepEqual(await Promise.all(plans.map(p=>journal.state(p.datePlan.intentKey))),['verified','verified']);
+ assert.equal((await call('operator','/api/canary/prepare',{action:'date-2'})).code,409);
+});
+
+test('actual owner-local host quarantines unknown failed preparation and blocks another configured action after reconstruction',async tt=>{
+ const dir=mkdtempSync(join(tmpdir(),'date-owner-quarantine-')),journal=openCanaryJournal(dir),credentialStore=openCredentialStore(dir);
+ tt.after(()=>{journal.close();credentialStore.close();rmSync(dir,{recursive:true,force:true});});
+ const a=fixture(),target2={...t,number:23,projectId:'PVT_OTHER',itemId:'PVTI_OTHER',contentId:'I_OTHER',controlItemId:'PVTI_OTHER_CONTROL',controlContentId:'I_OTHER_CONTROL',dateFieldId:'PVTF_OTHER_DATE',controlDateFieldId:'PVTF_OTHER_CONTROL',statusFieldId:'PVTF_OTHER_STATUS'},b=fixture(target2),plans=[];
+ for(const [target,f] of [[t,a],[target2,b]]){const r=await createAuditedDatePlan({target,callRead:f.callRead,verifyIsolation:f.verifyIsolation,backend:f.backend,journal,now:()=>1000,fieldPageSize:2});plans.push({datePlan:r.datePlan,writeOnce:r.writeOnce});}
+ const cfg={origin:'https://fixture.invalid.ts.net:8445',ownerLogin:'fixture-owner',principal:context.principal,audience:context.audience,connectorHost:'local-only',connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),journal,credentialStore,now:()=>1000,ownerLocalDatePlans:plans};
+ let app=createOwnerCanaryHost(cfg);
+ const call=async(action)=>{
+  const req=Readable.from(action===undefined?[]:[Buffer.from(JSON.stringify({action}))]);Object.assign(req,{url:action===undefined?'/api/canary/status':'/api/canary/prepare',method:action===undefined?'GET':'POST',socket:{remoteAddress:'127.0.0.1'},headers:{host:'fixture.invalid.ts.net:8445','tailscale-user-login':'fixture-owner',origin:cfg.origin,'content-type':'application/json'}});const res={setHeader(){},end(v){this.body=v}};await app.operator(req,res);return{code:res.statusCode,data:JSON.parse(res.body)};
+ };
+ a.audit=false;
+ assert.equal((await call('date-1')).code,409);assert.equal((await call()).data.proposalQuarantined,true);
+ a.audit=true;const bReads=b.calls.length;assert.equal((await call('date-2')).code,409);assert.equal(b.calls.length,bReads);
+ app=createOwnerCanaryHost(cfg);assert.equal((await call()).data.proposalQuarantined,true);assert.equal((await call('date-2')).code,409);
+ assert.equal(a.writes,0);assert.equal(b.writes,0);assert.equal(b.calls.length,bReads);
+});
+
+test('ambiguous underlying decision throw or malformed result quarantines permanently, preserves read-only review and blocks simultaneous new requests',async tt=>{
+ for(const kind of ['throw','malformed']){
+  const dir=mkdtempSync(join(tmpdir(),'decision-quarantine-')),j=openCanaryJournal(dir);tt.after(()=>{j.close();rmSync(dir,{recursive:true,force:true});});
+  const key='e'.repeat(64),proposalQuarantine={state:async()=>await j.state(key)!==null,mark:async()=>{assert.equal(await j.claim(key),true);}};
+  let requests=0,decisions=0,release;const waiting=new Promise(r=>release=r);
+  const bridge={request:async()=>{requests++;return{id:'fixture_review_0001',status:'awaiting-operator-review',approvalUrl:origin+'/approval/fixture_review_0001',expiresAt:1100,mutated:false};},
+   review:async()=>({readOnly:true}),decide:async()=>{decisions++;await waiting;if(kind==='throw')throw Error('decision ack lost');return{status:'invalid'};}};
+  const entry={operation:'gh_project_item_edit',validate:(_n,a)=>a,bridge};
+  const make=()=>createFixedOwnerPlanRegistry({plans:[{entry,expectedArguments:{id:'A'}},{entry,expectedArguments:{id:'B'}}],origin,now:()=>1000,proposalQuarantine});
+  const d=make();await assert.rejects(d.decide('owner','invalid-review',{decision:'approve'}),/review unavailable/);assert.equal(await d.isQuarantined(),false);
+  const r=await d.request('owner',entry.operation,{id:'A'});assert.deepEqual(await d.review('owner',r.id),{readOnly:true});
+  const decision=d.decide('owner',r.id,{decision:'approve'});
+  try{await assert.rejects(d.request('owner',entry.operation,{id:'B'}),/pending limit/);}finally{release();}
+  await assert.rejects(decision);assert.equal(await d.isQuarantined(),true);assert.equal(await j.state(key),'claimed');
+  await assert.rejects(d.request('owner',entry.operation,{id:'B'}),/quarantined/);
+  await assert.rejects(d.decide('owner',r.id,{decision:'approve'}),/quarantined/);
+  if(kind==='throw')assert.deepEqual(await d.review('owner',r.id),{readOnly:true});
+  await assert.rejects(make().request('owner',entry.operation,{id:'B'}),/quarantined/);assert.equal(requests,1);assert.equal(decisions,1);
+ }
 });
