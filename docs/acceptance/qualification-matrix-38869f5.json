@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "status": "sanitized-acceptance-matrix-not-authorization",
   "asOf": "2026-12-26 UTC",
-  "sourceCommit": "bed156698045fd99b68b8ada4337bc8831679aa4",
+  "sourceCommit": "df88dc5e464dba020387e3ac95a5c29a30a07548",
   "sourcePR": "https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/138",
   "counts": {
     "contract": 61,
@@ -57,17 +57,18 @@
     "First blank Done DATE field plan and browser-only axis semantic adapter are source/fixture qualified only; no general date set, clear, axis UI driver, or production operation qualified.",
     "Exact-head 82eeebfb all six push/pull-request runs passed; historical source-only label assignment did not add live qualification; the subsequent exact owner-local assignment receipt is separately recorded. Owner-local DATE registry and fixed status writer still do not add live qualification or production authorization.",
     "d952de48 local general (376), mobile (345 passed, one platform skip) and full lint green. All six hosted exact-head runs passed; actual Worker receipt remains synthetic only. Exact live label assignment is owner-local only, with no broad issue editor deployment or native connector authorization; observed elapsed Safari wait is local, not backend progress.",
-    "Exact live custom DATE field creation qualified Implemented only through isolated owner-local Safari; claim 04:58:31.635 UTC, verified 05:00:04.821 UTC. Independent native readback verified unset values; independent UI confirmed one DATE field, Completed absent and unchanged views/items/labels. No broader field-type, date-value, connector, current-head deployment or production qualification. The durable journal stores semantic intent state/timestamps, not native field ID."
+    "Exact live custom DATE creation first qualified Implemented and later separately Completed through isolated owner-local Safari, one tool type with two independently verified actions. Initial Implemented claimed 04:58:31.635 UTC, verified 05:00:04.821 UTC. Completed claimed 14:41:56.102 UTC, verified 14:43:15.249 UTC; seven verified isolated intents and no quarantine, 14:44:20 UTC exact executed status/no pending. Both fields Date, both values blank, two Todo items and views/labels/workflows unchanged. No broader field type, date-value, live denial/replay, connector, current-head deployment or production qualification. The journal stores semantic intent state/timestamps, not native field identity."
   ],
   "isolation": {
     "previousProductionScratch": "Organization GitHub App issue-event subscriptions and external polling incomplete; cannot generalize isolation.",
-    "dedicatedQualification": "Separate private qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported exact membership, native draft conversion, saved-view title-only rename, unassigned label creation, additive label assignment and one custom DATE field creation only. New scope/event types require fresh evidence.",
+    "dedicatedQualification": "Separate private qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported exact membership, native draft conversion, saved-view title-only rename, unassigned label creation, additive label assignment and two separate custom DATE field creation canaries only. New scope/event types require fresh evidence.",
     "membershipReceiptSHA256": "4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838",
     "conversionReceiptSHA256": "2bc1375ad8646bb43d65a0fb28dd347a29bbfe348d2eb2865058a708cd7761c5",
     "viewRenameReceiptSHA256": "32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258",
     "labelCreationReceiptSHA256": "dcf3b690c9975041dece50d468eba938f7128d7221286d1a2336f8f918d400b9",
     "labelAssignmentReceiptSHA256": "98a1bca2d3b586a3cb82fd108b08d4d4165ad65515297e51e4c85a15c87524a2",
-    "implementedDateFieldCreationReceiptSHA256": "b17bf9fdb6fe9c166ec16fb0973cb0cb22b514bc0ac4b024612030b3bfe91afb"
+    "implementedDateFieldCreationReceiptSHA256": "b17bf9fdb6fe9c166ec16fb0973cb0cb22b514bc0ac4b024612030b3bfe91afb",
+    "completedDateFieldCreationReceiptSHA256": "4951e85808dc0b4a81a51378b132ecd5c9e5257f84e6a0b9894ba42fcf97c62f"
   },
   "tools": [
     {
@@ -1360,14 +1361,21 @@
       },
       "exactGate": "narrow-audited-isolated-owner-custom-date-field-creation-production-locked",
       "liveOwnerCanary": {
-        "scope": "One exact absent custom DATE field named Implemented, no values on existing items, Completed absent; prior fields, two saved view configurations, two Todo items and prior repository label controls independently unchanged.",
+        "scope": "Two separate exact absent custom DATE field creations, first Implemented then Completed, no values on existing items. Prior Implemented identity and blank values, two saved view configurations, two Todo items and prior label/control records independently unchanged. One operation type.",
         "surface": "Owner-local private Safari, not Dot/ChatGPT/Codex connector",
-        "evidence": "04:58:31.635 UTC claimed, 05:00:04.821 UTC durable verified; 05:02:40 UTC read-only journal six verified isolated intents. Independent GitHub UI at 05:02:18 UTC verified exact field and controls. Earlier read-only response projection failure and stale evidence refusal created no claim or mutation.",
+        "evidence": "04:58:31.635 UTC claimed, 05:00:04.821 UTC durable verified; 05:02:40 UTC read-only journal six verified isolated intents. Independent GitHub UI at 05:02:18 UTC verified exact field and controls. Earlier read-only response projection failure and stale evidence refusal created no claim or mutation. Completed separately claimed 14:41:56.102 UTC and durably verified 14:43:15.249 UTC; post-journal seven verified isolated intents only, no quarantine. At 14:44:20 UTC exact executed status/no pending. Independent UI confirmed both DATE fields, blank values, two Todo items and unchanged views/labels/workflows. Earlier prepared Completed reviews expired without a claim, decision or mutation.",
         "receiptPath": "docs/acceptance/implemented-date-field-creation-live-owner-acceptance-2026-12-26.md",
         "receiptSHA256": "b17bf9fdb6fe9c166ec16fb0973cb0cb22b514bc0ac4b024612030b3bfe91afb",
-        "liveDenialReplayEvidenced": false
+        "liveDenialReplayEvidenced": false,
+        "additionalReceipts": [
+          {
+            "scope": "Exact Completed DATE field creation, preserving verified Implemented identity and blank values; repeat of one tool type.",
+            "receiptPath": "docs/acceptance/completed-date-field-creation-live-owner-acceptance-2026-12-26.md",
+            "receiptSHA256": "4951e85808dc0b4a81a51378b132ecd5c9e5257f84e6a0b9894ba42fcf97c62f"
+          }
+        ]
       },
-      "remainingGate": "Exact Implemented DATE field creation only. Completed field, other types, date values, general field operations, direct client proposal and production remain unqualified and locked. Fresh exact owner scope, independent native readback and passkey required.",
+      "remainingGate": "Exact Implemented and Completed DATE creation only, separately qualified; other types, date values, general field operations, direct client proposal and production remain unqualified and locked. Fresh exact owner scope, independent native readback and passkey required.",
       "surfaceProof": {
         "codeModeCI": {
           "discovered": true,
@@ -1387,7 +1395,7 @@
         "ownerLocalPrivate": {
           "liveOwnerDecisionVerified": true,
           "independentLocalProposalPathVerified": true,
-          "note": "Owner-local private Safari, exact custom Implemented DATE creation only; not connector or production authorization.",
+          "note": "Owner-local private Safari, two exact custom DATE field creations (Implemented and Completed), one operation type; not connector or production authorization.",
           "liveMutationVerifiedViaIndependentLocalProposal": true
         },
         "correctedLocalStdio": {
@@ -3792,8 +3800,8 @@
     "receiptSHA256": "47f919d206e92d54a7afc13c92c957ea1591fdeabff15eff8b634046d5789c96"
   },
   "latestVerifiedDraftCI": {
-    "commit": "d952de48ccaf25a928e03b135f43c8c5f9176eaf",
-    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893862641/job/160441321952",
+    "commit": "df88dc5e464dba020387e3ac95a5c29a30a07548",
+    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962431943/job/160658514406",
     "receipt": {
       "outcome": "passed",
       "discovery": 61,
@@ -3808,12 +3816,12 @@
     },
     "limitations": "Actual Worker loopback synthetic fixture acceptance only; no independent live client mutation, deployment or authorization inferred.",
     "runs": [
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893857666",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893857668",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893862780",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893862659",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893862640",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51893862641"
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962426112",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962426104",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962431940",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962432059",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962431937",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51962431943"
     ],
     "status": "all six exact-head runs passed; synthetic receipt only"
   },
