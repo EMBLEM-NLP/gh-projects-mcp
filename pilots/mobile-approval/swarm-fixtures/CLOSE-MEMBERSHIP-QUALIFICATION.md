@@ -1,6 +1,6 @@
 # Exact disposable membership-to-close qualification — source only
 
-This test fixture does not register, route, deploy or authorize `gh_issue_close`. It uses only fabricated identities, a separate synthetic audit signer and Ed25519 owner key, a private temporary SQLite one-shot journal with exact schema, primary key, no-delete and claim-to-terminal transition triggers, and a fixed synchronous **mock** GraphQL primitive. The existing audited lifecycle source and production lock remain untouched.
+This test fixture does not register, route, deploy or authorize `gh_issue_close`. It uses only fabricated identities, a separate synthetic audit signer and Ed25519 owner key, a private temporary SQLite one-shot journal with exact schema, primary key, no-delete, explicit existing-key INSERT OR REPLACE refusal (even with recursive triggers disabled), and claim-to-terminal transition triggers, and a fixed synchronous **mock** GraphQL primitive. The existing audited lifecycle source and production lock remain untouched.
 
 The distinct close review is admissible only after **both** create and membership receipts are verified and bound to exact new issue ID/number, repository, title/body digest, project, native project item ID, and Todo option. The synthetic audit binds their bytes and exact ordered complete baseline, event `issues.closed`, receiver/polling isolation and the exact Item closed→Done effect. A separate signed owner challenge names only close as COMPLETED. No direct item Status edit, date write, metadata change, deletion or retry.
 

@@ -66,6 +66,7 @@ export async function prepareSyntheticCloseHost({directory,pinnedDirectory,recei
  db.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000');
  const table="CREATE TABLE close_intents (key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL CHECK(state IN ('claimed','verified','uncertain')))";
  const schema={close_intents:{type:'table',sql:table},
+  close_intents_no_replace:{type:'trigger',sql:"CREATE TRIGGER close_intents_no_replace BEFORE INSERT ON close_intents WHEN EXISTS (SELECT 1 FROM close_intents WHERE key=NEW.key) BEGIN SELECT RAISE(ABORT,'close claim already exists'); END"},
   close_intents_no_delete:{type:'trigger',sql:"CREATE TRIGGER close_intents_no_delete BEFORE DELETE ON close_intents BEGIN SELECT RAISE(ABORT,'close claim retained'); END"},
   close_intents_claim_only:{type:'trigger',sql:"CREATE TRIGGER close_intents_claim_only BEFORE INSERT ON close_intents WHEN NEW.state != 'claimed' BEGIN SELECT RAISE(ABORT,'only a new claim'); END"},
   close_intents_terminal_only:{type:'trigger',sql:"CREATE TRIGGER close_intents_terminal_only BEFORE UPDATE ON close_intents WHEN OLD.key != NEW.key OR OLD.state != 'claimed' OR NEW.state NOT IN ('verified','uncertain') BEGIN SELECT RAISE(ABORT,'terminal close claim retained'); END"}};
