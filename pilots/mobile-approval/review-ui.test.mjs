@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {mintDateFieldFixtureScope,prepareAuditedDateFieldCapability} from './audited-date-field-create.mjs';
 const HTML=readFileSync(new URL('./review.html',import.meta.url),'utf8');
 const script=HTML.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const id='00000000-0000-4000-8000-000000000000';
@@ -196,11 +197,54 @@ test('terminal expiry is an exact server observation, no new approval or automat
  assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
 });
 
-// The field creation prototype fails closed if the visible field does not match the exact signed arguments.
-test('DATE field review displays only matching exact custom field and rejects substituted details',async()=>{
- const operation='gh_project_field_create',args={owner:'FIXTURE',number:22,name:'Implemented',dataType:'DATE'},display={operation,owner:'FIXTURE',number:22,projectId:'PVT_FIXTURE',name:'Implemented',dataType:'DATE'};
- const f=await fixture({operation,args,display});assert.equal(f.els.summary.textContent,'Project FIXTURE #22 · Create one DATE field: Implemented');assert.equal(f.els.approve.disabled,false);
- for(const bad of [{...display,name:'Completed'},{...display,dataType:'TEXT'},{...display,number:23},{...display,projectId:'bad'},undefined]){const x=await fixture({operation,args,display:bad});assert.equal(x.els.approve.disabled,true);assert.equal(x.els.deny.disabled,true);assert.equal(x.calls.filter(c=>c.options.method==='POST').length,0);}
+// Build the actual public audited plan through an opaque trusted fixture scope,
+// then render its exact arguments/display with the real browser page. No live
+// GitHub request, credential, proposal or journal mutation is involved.
+async function dateFieldPlanDisplay(name){
+ const fixedScope={owner:'FIXTURE',number:22,projectId:'PVT_FIXTURE',repositoryId:'R_FIXTURE',repo:'fixture-repository'};
+ const target={...fixedScope,name},now=()=>1000;
+ const state={complete:true,workflowScopeVerified:true,project:{id:target.projectId,owner:target.owner,number:target.number,visibility:'PRIVATE',closed:false},repository:{id:target.repositoryId,owner:target.owner,name:target.repo,visibility:'PRIVATE',archived:false,hasIssuesEnabled:true},fields:[],views:[],items:[],workflows:[],repositoryRecords:[],statusUpdates:[]};
+ const never=()=>{throw Error('fixture must not mutate');};
+ const trustedScope=await mintDateFieldFixtureScope({fixedScope,now,verifyFixtureScope:async(fixedScope,scopeFingerprint)=>({verified:true,qualificationOnly:true,fixedScope,scopeFingerprint,auditExpiresAt:601000})});
+ const {plan}=await prepareAuditedDateFieldCapability({trustedScope,target,readState:async()=>structuredClone(state),verifyAudit:async()=> 'fixture-scope',backend:{gqlWithApprovalDeadline:never},journal:{state:async()=>null,claim:never,finish:never},delay:async()=>{}});
+ const args=plan.validate(plan.operation,{owner:target.owner,number:target.number,name,dataType:'DATE'});
+ const other=name==='Implemented'?'Completed':'Implemented';
+ // The browser recognizes both valid field names, but the server plan binds
+ // only its own exact name and scope, rejecting even a valid other name.
+ assert.throws(()=>plan.validate(plan.operation,{...args,name:other}));
+ assert.throws(()=>plan.validate(plan.operation,{...args,owner:'OTHER'}));
+ return {operation:plan.operation,display:plan.display,args};
+}
+for(const name of ['Implemented','Completed'])test('actual trusted '+name+' DATE field plan renders only matching exact display and rejects substituted details',async()=>{
+ const exact=await dateFieldPlanDisplay(name),{display,args}=exact,other=name==='Implemented'?'Completed':'Implemented';
+ const f=await fixture(exact);
+ assert.equal(f.els.summary.textContent,'Project FIXTURE #22 · Create one DATE field: '+name+'; existing field values and view configurations unchanged, new field unset.');
+ assert.deepEqual(JSON.parse(f.els.details.textContent).display,display);assert.deepEqual(JSON.parse(f.els.details.textContent).arguments,args);
+ assert.equal(f.els.approve.disabled,false);assert.equal(f.els.deny.disabled,false);assert.equal(f.calls.length,1);
+ const variants=[
+  {...exact,display:{...display,name:other}},
+  {...exact,args:{...args,name:other}},
+  {...exact,display:{...display,name:'Other'},args:{...args,name:'Other'}},
+  {...exact,display:{...display,dataType:'TEXT'},args:{...args,dataType:'TEXT'}},
+  {...exact,display:{...display,number:23}},
+  {...exact,display:{...display,owner:'OTHER'}},
+  {...exact,display:{...display,owner:'invalid owner'},args:{...args,owner:'invalid owner'}},
+  {...exact,display:{...display,projectId:'bad'}},
+  {...exact,display:{...display,projectId:'PVTF_FIXTURE'}},
+  {...exact,display:{...display,projectNumber:22}},
+  {...exact,display:{...display,existingValues:'set non-blank date'}},
+  {...exact,display:{...display,existingValues:undefined}},
+  {...exact,display:{...display,viewConfigurations:'changed'}},
+  {...exact,display:{...display,viewConfigurations:undefined}},
+  {...exact,display:{...display,operation:'gh_project_item_edit'}},
+  {...exact,operation:'gh_project_item_edit'},
+  {...exact,display:undefined},
+  {...exact,args:{...args,date:'2099-01-01'}},
+  {...exact,args:{...args,itemId:'PVTI_OTHER'}},
+  {...exact,args:{...args,fieldId:'PVTF_OTHER'}},
+  {...exact,display:{...display,date:'2099-01-01'}}
+ ];
+ for(const x of variants){const bad=await fixture(x);assert.equal(bad.els.approve.disabled,true);assert.equal(bad.els.deny.disabled,true);assert.equal(bad.events.approve,undefined);assert.equal(bad.events.deny,undefined);assert.equal(bad.calls.filter(c=>c.options.method==='POST').length,0);assert.match(bad.els.status.textContent,/Review not ready.*No decision sent/);}
 });
 
 test('exact TABLE creation review names the ordered columns and fails closed on any changed shape',async()=>{
