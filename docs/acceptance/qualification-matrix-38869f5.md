@@ -63,6 +63,10 @@ A [sanitized deployed Dot receipt](https://github.com/EMBLEM-NLP/gh-projects-mcp
 
 Use one pending review, recover the existing review link from the private owner page rather than reissue it, and reuse enrolled passkey. Explicitly authorize a fresh proposal only if the prior review is terminal/expired and the exact durable intent is unclaimed. Do not automate approvals, bypass private passkey, reopen consumed reviews or reset any journal. A local-only lifecycle probe candidate passed four signed/bounded handoff tests and five previous dispatcher regression fixtures; not deployed.
 
+## Isolated issue preparation-quarantine recovery
+
+A [sanitized recovery acceptance](disposable-issue-recovery-owner-acceptance-2026-12-26.md) records two independently verified owner-local passkey decisions and one append-only local recovery record, preserving the historical quarantine and prior verified records. No GitHub mutation or exact issue-creation intent was made. Coverage stays 29/61; issue creation requires a separately authorized fresh audit and exact owner decision, not reuse of an expired recovery review.
+
 ## Canonical 61-name matrix
 
 Legend: **read** = protected read forwarding; **live** = narrow exact owner canary; **fixture** = exact gate or explicit offline plan, not live; **locked write** = outside exact gate; **export** = owner-only fixture, model connector locked. Each row's synthetic receipt comes from the actual Code Mode CI run; independent per-surface proof flags and precise limitations appear in the JSON companion.
