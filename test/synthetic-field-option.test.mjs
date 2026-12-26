@@ -1,7 +1,7 @@
 import test, {afterEach} from 'node:test';
 const cleanup=new Set();afterEach(()=>{for(const c of cleanup)c();cleanup.clear()});
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,sign,verify,randomUUID} from 'node:crypto';
+import {generateKeyPairSync,sign} from 'node:crypto';
 import {mintApprovalDeadline,assertApprovalDeadline} from '../lib/approval-deadline.mjs';
 import {createSyntheticFieldHost,syntheticFieldInventoryDigest,OPTION_MUTATION} from '../pilots/mobile-approval/synthetic-field-option.mjs';
 const op='gh_project_field_option_update',auditId='a'.repeat(64),expiresAt=601000;
