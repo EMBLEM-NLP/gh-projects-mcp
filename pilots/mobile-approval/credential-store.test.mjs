@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,chmodSync,rmSync,lstatSync,symlinkSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {openCredentialStore} from './credential-store.mjs';
+const c={principal:'owner',audience:'tunnel'},other={principal:'owner',audience:'other'};
+const key={id:'YWJj',publicKey:Uint8Array.from([1,2,3]),counter:0,transports:['internal']};
+function scratch(t){const d=mkdtempSync(join(tmpdir(),'approval-credential-test-'));chmodSync(d,0o700);t.after(()=>rmSync(d,{recursive:true,force:true}));return d;}
+test('durable enrollment and no overwrite, account partition, restart',async t=>{const d=scratch(t);let s=openCredentialStore(d);assert.equal(await s.storeCredential(c,key),true);assert.equal(await s.storeCredential(c,{...key,id:'YWJk'}),false);assert.equal(await s.getCredential(other),null);assert.equal(await s.commitCounter(c,key.id,0,2),true);s.close();s=openCredentialStore(d);assert.deepEqual(await s.getCredential(c),{...key,counter:2});assert.equal(await s.commitCounter(c,key.id,0,3),false);assert.equal(await s.commitCounter(c,key.id,2,1),false);assert.equal(await s.commitCounter(c,key.id,2,2),false);assert.equal(await s.commitCounter(c,key.id,2,3),true);s.close();assert.equal(lstatSync(join(d,'operator-credentials.sqlite')).mode&0o077,0);});
+test('two store instances compete atomically and cannot overwrite',async t=>{const d=scratch(t),a=openCredentialStore(d),b=openCredentialStore(d);try{assert.equal(await a.storeCredential(c,key),true);assert.equal(await b.storeCredential(c,key),false);const result=await Promise.all([a.commitCounter(c,key.id,0,1),b.commitCounter(c,key.id,0,1)]);assert.equal(result.filter(Boolean).length,1);assert.equal((await b.getCredential(c)).counter,1);assert.equal(await b.commitCounter(other,key.id,1,2),false);}finally{a.close();b.close();}});
+test('unprotected directory, symlink database and insecure database file refused',t=>{const d=scratch(t);chmodSync(d,0o755);assert.throws(()=>openCredentialStore(d));chmodSync(d,0o700);const p=join(d,'operator-credentials.sqlite'),q=join(d,'other-file');writeFileSync(q,'no');symlinkSync(q,p);assert.throws(()=>openCredentialStore(d));rmSync(p);writeFileSync(p,'no',{mode:0o644});assert.throws(()=>openCredentialStore(d));});

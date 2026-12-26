@@ -1,0 +1,58 @@
+name: Code Mode 61 synthetic acceptance
+on:
+  push:
+    paths:
+      - 'pilot/cloudflare-code-mode-61/**'
+      - 'contracts/tools.json'
+      - '.github/workflows/code-mode-61.yml'
+  pull_request:
+    paths:
+      - 'pilot/cloudflare-code-mode-61/**'
+      - 'contracts/tools.json'
+      - '.github/workflows/code-mode-61.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: pilot/cloudflare-code-mode-61
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compare exact contract and run local fixture checks
+        run: |
+          node -e 'const a=require("node:assert/strict"); const fs=require("node:fs"); a.deepEqual(JSON.parse(fs.readFileSync("../../contracts/tools.json")),JSON.parse(fs.readFileSync("src/tools.json")))'
+          npm test
+      - name: Run pinned local Worker and actual MCP client
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          FIXTURE_RECEIPT_PATH: 'worker-receipts.json'
+        run: |
+          npm run dev -- --port 8798 >worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true; tail -n 100 worker.log' EXIT
+          for i in $(seq 1 60); do
+            if curl --silent --max-time 2 --output /dev/null http://127.0.0.1:8798/mcp; then
+              timeout 300 npm run smoke
+              exit $?
+            fi
+            kill -0 "$worker"
+            sleep 2
+          done
+          echo "Worker did not become reachable"
+          exit 1
+
+      - name: Preserve ordered synthetic receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-mode-61-synthetic-receipts
+          path: pilot/cloudflare-code-mode-61/worker-receipts.json
+          if-no-files-found: error
+          retention-days: 14

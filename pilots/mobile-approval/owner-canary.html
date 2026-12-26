@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EMBLEM · Approval canary</title><style>body{font:17px system-ui;background:#edf2f3;color:#142d37;margin:0}main{max-width:34rem;margin:auto;padding:22px}section{background:white;padding:16px;border-radius:12px;margin:12px 0}button,input,a{box-sizing:border-box;display:block;width:100%;padding:14px;margin:8px 0;border:1px solid #557782;border-radius:8px;font:inherit}button,a{background:#173d49;color:white;font-weight:600;text-align:center}button:disabled{opacity:.45}[hidden]{display:none}</style><main><h1>EMBLEM approval canary</h1><p id="connectorInstructions">Open this private owner page in standalone Safari on your iPhone or iPad before requesting a change in Dot. Bookmark this specific service's root page (including its port), not individual approval links. Use the owner service that matches the requested operation. After you allow the connector proposal in Dot, return here and tap Refresh status, then Open pending exact review. This service never approves automatically.</p><p id="ownerInstructions" hidden>Open this private owner page in standalone Safari. Choose one configured action and explicitly prepare its review. Preparing does not change GitHub. Open the exact pending review and decide separately with your passkey. Bookmark this specific service’s root page, not an individual review link.</p><section><p id="scope" role="status">Checking this service’s configured scope…</p><p id="state">Loading…</p><p id="expiry" role="status"></p><a id="pending" hidden>Open pending exact review</a><button id="refresh">Refresh status</button><p id="message" role="status" aria-live="polite" aria-atomic="true"></p></section><section id="ownerActions" hidden><h2>Configured owner actions</h2><p id="actionState" role="status" aria-live="polite" aria-atomic="true"></p><div id="actionList"></div></section><section id="enrollCard"><h2>Enroll the canary passkey</h2><label for="code">Private code displayed on your Mac</label><input id="code" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"><button id="enroll">Enroll canary passkey</button></section></main><script type="module">
+const g=id=>document.getElementById(id),raw=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0)),b64=v=>btoa(String.fromCharCode(...new Uint8Array(v))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function api(p,body){const r=await fetch('/api/canary/'+p,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error('Request not confirmed. No automatic retry.');return r.json();}
+let refreshVersion=0;
+let expiryTimer;
+let preparing=false,prepareUnknown=false;
+function clearActions(){g('actionList').replaceChildren();g('ownerActions').hidden=true;}
+// HTTP no-store does not by itself rule out Safari back/forward snapshots.
+// A restored page must not retain an old action button or pending review URL.
+function invalidateRestoredPage(){
+ ++refreshVersion;if(preparing)prepareUnknown=true;
+ clearPending();clearActions();
+ g('state').textContent='Owner page restored. Refresh status before opening a review or preparing an action.';
+ g('message').textContent=prepareUnknown?'Earlier proposal acknowledgement unconfirmed. Do not retry.':'Cached controls cleared. Refresh status (read-only); no proposal sent.';
+}
+window.addEventListener('pagehide',e=>{if(e.persisted)invalidateRestoredPage();});
+window.addEventListener('pageshow',e=>{if(e.persisted)invalidateRestoredPage();});
+function checkedPending(s){
+ if(typeof s.pending!=='string'||!Number.isSafeInteger(s.pendingExpiresAt)||s.pendingExpiresAt<=Date.now())return null;
+ let u;try{u=new URL(s.pending);}catch{return null;}
+ return u.origin===location.origin&&!u.username&&!u.password&&/^\/approval\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(u.pathname)&&!u.search&&!u.hash?u:null;
+}
+function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.startsWith('0000-'))return false;const d=Date.parse(s+'T00:00:00Z');return Number.isFinite(d)&&new Date(d).toISOString().slice(0,10)===s;}
+const dateActionId=x=>typeof x==='string'&&/^date-[12]$/.test(x);
+const labelActionId=x=>x==='label-assignment';
+const dateFieldActionId=x=>x==='date-field-create';
+const viewCreateActionId=x=>x==='view-create';
+const viewCreateActionValid=a=>Object.keys(a).sort().join(',')==='existingViewsUnchanged,filter,group,id,intentState,layout,orderedFields,position,projectNumber,requiresFreshPreflight,sort,title,viewName,visibleFieldIds'&&a.title==='Create one new table view'&&typeof a.viewName==='string'&&a.viewName.trim()===a.viewName&&a.viewName.length>0&&a.viewName.length<=1024&&Number.isSafeInteger(a.projectNumber)&&a.projectNumber>0&&a.layout==='Table'&&a.filter==='Blank'&&a.sort==='None'&&a.group==='None'&&a.position==='Append after existing views'&&a.existingViewsUnchanged===true&&Array.isArray(a.visibleFieldIds)&&a.visibleFieldIds.length===2&&new Set(a.visibleFieldIds).size===2&&Array.isArray(a.orderedFields)&&a.orderedFields.length===2&&a.orderedFields.every((f,i)=>f&&Object.keys(f).sort().join(',')==='id,name'&&/^PVT[A-Z]*_[A-Za-z0-9_-]+$/.test(f.id)&&f.id===a.visibleFieldIds[i]&&typeof f.name==='string'&&f.name.trim().length>0&&f.name.length<=1024);
+const actionValid=a=>a&&typeof a==='object'&&!Array.isArray(a)&&typeof a.title==='string'&&a.title.trim().length>0&&a.title.length<=1024&&a.requiresFreshPreflight===true&&[null,'claimed','uncertain','verified','unavailable'].includes(a.intentState)&&(
+ (dateActionId(a.id)&&['Implemented','Completed'].includes(a.field)&&validDate(a.date)&&!Object.hasOwn(a,'labelName')&&!Object.hasOwn(a,'issueNumber')&&!Object.hasOwn(a,'fieldName')&&!Object.hasOwn(a,'dataType'))||
+ (labelActionId(a.id)&&a.issueNumber===3&&a.labelName==='canary-label-qualification-v1'&&!Object.hasOwn(a,'field')&&!Object.hasOwn(a,'date')&&!Object.hasOwn(a,'fieldName')&&!Object.hasOwn(a,'dataType'))||
+ (dateFieldActionId(a.id)&&['Implemented','Completed'].includes(a.fieldName)&&a.dataType==='DATE'&&!Object.hasOwn(a,'labelName')&&!Object.hasOwn(a,'issueNumber')&&!Object.hasOwn(a,'field')&&!Object.hasOwn(a,'date'))||
+ (viewCreateActionId(a.id)&&viewCreateActionValid(a)));
+function showActions(s,version){
+ const isOwner=Object.hasOwn(s,'configuredActions')||Object.hasOwn(s,'proposalQuarantined');
+ g('connectorInstructions').hidden=isOwner;
+ g('ownerInstructions').hidden=!isOwner;
+ if(!isOwner)return;
+ g('ownerActions').hidden=false;
+ const a=s.configuredActions;
+ if(!Array.isArray(a)||a.length<1||a.length>2||!a.every(actionValid)||(a.some(x=>labelActionId(x.id)||dateFieldActionId(x.id)||viewCreateActionId(x.id))&&a.length!==1)||new Set(a.map(x=>x.id)).size!==a.length||typeof s.proposalQuarantined!=='boolean'){
+  g('actionState').textContent='Configured action state is unconfirmed. No proposal can be prepared.';return;
+ }
+ const unsettled=a.some(x=>['claimed','uncertain','unavailable'].includes(x.intentState));
+ const knownIdle=['NOT_STARTED','ENROLLMENT_VERIFIED','DECISION_DENIED','DECISION_EXECUTED','REVIEW_EXPIRED'].includes(s.diagnostic);
+ const outcomeUnknown=s.pending===null&&(!knownIdle||(s.diagnostic==='DECISION_EXECUTED'&&!a.some(x=>x.intentState==='verified')));
+ const blocked=prepareUnknown||s.proposalQuarantined||unsettled||outcomeUnknown||s.reviewExpiredUnclaimed===true;
+ const expiredUnclaimed=s.reviewExpiredUnclaimed===true&&!prepareUnknown&&!s.proposalQuarantined&&s.pending===null&&s.diagnostic==='REVIEW_PREPARED'&&a.length===1&&dateFieldActionId(a[0].id)&&a[0].intentState==='unavailable';
+ const waiting=s.pending!==null;
+ const canPrepare=!blocked&&!waiting&&!preparing&&s.enrolled===true;
+ g('actionState').textContent=expiredUnclaimed?'Review window expired; this session recorded no decision request or intent claim. The one-review session is consumed. Do not prepare again; check independent owner evidence.':blocked?'Session quarantined or outcome unconfirmed. Do not prepare another action. Check independent owner evidence.':waiting?'One review is pending or its state is unconfirmed. No other action can be prepared.':preparing?'Preparing one review; wait for confirmation.':s.enrolled!==true?'Enroll the owner passkey before preparing an action.':'Choose one fixed action. A separate exact passkey decision is required.';
+ for(const entry of a){
+  const row=document.createElement('div'),label=document.createElement('p'),button=document.createElement('button');
+  const assignment=labelActionId(entry.id),createField=dateFieldActionId(entry.id),createView=viewCreateActionId(entry.id);
+  label.textContent=(createView?'Project #'+entry.projectNumber+': Create table view '+entry.viewName+' · Ordered columns: '+entry.orderedFields.map(f=>f.name+' ('+f.id+')').join(' → ')+' · Blank filter · No sorting/grouping · Append; existing views unchanged':createField?'Create custom DATE field '+entry.fieldName:assignment?'Issue #'+entry.issueNumber+': '+entry.title+' · Add label '+entry.labelName:entry.title+' · '+entry.field+' = '+entry.date)+' · '+(entry.intentState===null?'Ready for fresh preflight':entry.intentState);
+  button.type='button';button.textContent=createView?'Prepare review: create table view '+entry.viewName:createField?'Prepare review: create DATE field '+entry.fieldName:assignment?'Prepare review: add label '+entry.labelName:'Prepare review: '+entry.field+' '+entry.date;
+  button.disabled=!canPrepare||entry.intentState!==null;
+  const id=entry.id;
+  button.onclick=async()=>{
+   if(button.disabled||preparing||prepareUnknown||version!==refreshVersion)return;
+   preparing=true;const requestVersion=++refreshVersion;clearPending();clearActions();
+   g('ownerActions').hidden=false;g('actionState').textContent='Preparing one exact review. No change is authorized yet.';g('refresh').disabled=true;
+   try{
+    const p=await api('prepare',{action:id});
+    const pending=checkedPending({pending:p.approvalUrl,pendingExpiresAt:p.expiresAt});
+    if(p.status!=='awaiting-operator-review'||p.mutated!==false||!pending||p.id!==pending.pathname.slice('/approval/'.length)||requestVersion!==refreshVersion)throw Error('Proposal not confirmed');
+    // Only a read-only refresh exposes the server-confirmed review link. Never
+    // navigate automatically or issue a passkey decision from this page.
+    preparing=false;await refresh();
+    if(g('pending').hidden){prepareUnknown=true;clearActions();g('ownerActions').hidden=false;g('actionState').textContent='Review prepared but status is unconfirmed. Do not retry.';}
+   }catch{
+    prepareUnknown=true;clearActions();g('ownerActions').hidden=false;g('actionState').textContent='Proposal acknowledgement unconfirmed. Do not retry; check owner service status.';
+    if(requestVersion===refreshVersion)g('message').textContent='No automatic retry.';
+   }finally{preparing=false;g('refresh').disabled=false;}
+  };
+  row.append(label,button);g('actionList').append(row);
+ }
+}
+function clearPending(){g('pending').hidden=true;g('pending').removeAttribute('href');g('expiry').textContent='';clearTimeout(expiryTimer);}
+const diagnostics=Object.freeze({REVIEW_PREPARED:'Review prepared; no decision confirmed.',REVIEW_LOADED:'Review loaded; no decision confirmed.',DECISION_APPROVE_RECEIVED:'Approval submission received; wait for confirmed outcome.',DECISION_DENY_RECEIVED:'Denial submission received; wait for confirmed outcome.',DECISION_EXECUTED:'Server confirmed an executed decision; independent readback is required.',DECISION_DENIED:'Server confirmed a denied decision.',DECISION_UNCERTAIN:'Outcome uncertain. Do not retry.',REVIEW_OR_DECISION_NOT_CONFIRMED:'Review or decision not confirmed. Check with the operator before requesting another.'});
+async function refresh(){
+ if(preparing)return;const version=++refreshVersion;clearPending();clearActions();g('message').textContent='Checking owner service…';
+ try{
+  const s=await api('status');if(version!==refreshVersion)return;
+  g('scope').textContent=typeof s.scope==='string'&&s.scope.length<=256?'This service: '+s.scope+' · '+location.origin:'This service’s scope is not confirmed.';
+  g('enrollCard').hidden=s.enrolled===true;
+  g('state').textContent=s.enrolled===true?'Passkey enrolled. No active review.':'Canary passkey not yet enrolled.';
+  g('message').textContent=Object.hasOwn(diagnostics,s.diagnostic)?'Last server event: '+diagnostics[s.diagnostic]:'Status checked. No automatic changes.';
+  // Navigation is advisory and is not a receipt or lifecycle authorization.
+  if(s.navigationDiagnostic==='REVIEW_UNAVAILABLE')g('message').textContent+=' An earlier review link was unavailable; use this root page and current confirmed status.';
+  showActions(s,version);
+  if(s.enrolled!==true||s.pending==null)return;
+  g('state').textContent='Passkey enrolled. Pending review link unavailable or expired. Refresh status to confirm.';
+  const u=checkedPending(s);if(!u)return;
+  g('state').textContent='Passkey enrolled. One exact review awaiting your decision.';
+  g('expiry').textContent='Review expires at '+new Date(s.pendingExpiresAt).toLocaleTimeString()+'.';
+  g('pending').href=u.href;g('pending').hidden=false;
+  g('pending').onclick=e=>{if(version!==refreshVersion||Date.now()>=s.pendingExpiresAt){e.preventDefault();clearPending();g('state').textContent='Review unavailable or expired. Refresh status to confirm.';}};
+  expiryTimer=setTimeout(()=>{if(version===refreshVersion){clearPending();g('state').textContent='Passkey enrolled. Review expired or unavailable. Refresh to confirm; do not retry a submitted decision.';}},s.pendingExpiresAt-Date.now());
+ }catch{if(version===refreshVersion){clearPending();clearActions();g('scope').textContent='This service’s scope is not confirmed.';g('message').textContent='Status not confirmed. No automatic retry.';}}
+}
+const fragment=location.hash;let scan=/^#enroll=([A-Za-z0-9_-]{32})$/.exec(fragment)?.[1]??null;if(fragment)history.replaceState(null,'',location.pathname);if(scan){g('code').placeholder='Scanned code ready';g('code').disabled=true;}
+g('enroll').onclick=async()=>{g('enroll').disabled=true;try{let grant=scan??g('code').value.trim();if(!/^[A-Za-z0-9_-]{32}$/.test(grant))throw Error('Scan the private Terminal QR or enter the exact code.');scan=null;g('code').value='';g('code').disabled=false;const r=await api('enroll/start',{grant});grant='';const o=r.options;const c=await navigator.credentials.create({publicKey:{...o,challenge:raw(o.challenge),user:{...o.user,id:raw(o.user.id)},excludeCredentials:(o.excludeCredentials??[]).map(c=>({...c,id:raw(c.id)}))}});if(!c)throw Error('Passkey enrollment not confirmed.');const response={id:c.id,rawId:b64(c.rawId),type:c.type,clientExtensionResults:c.getClientExtensionResults(),response:{clientDataJSON:b64(c.response.clientDataJSON),attestationObject:b64(c.response.attestationObject),transports:c.response.getTransports?.()??[]}};await api('enroll/finish',{id:r.id,response});g('message').textContent='Canary passkey enrolled.';await refresh();}catch(e){g('message').textContent=e.message;g('enroll').disabled=false;}};
+g('refresh').onclick=()=>refresh().catch(e=>g('message').textContent=e.message);refresh().catch(e=>g('message').textContent=e.message);
+</script></html>

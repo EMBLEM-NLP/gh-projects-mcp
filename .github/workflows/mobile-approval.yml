@@ -1,0 +1,31 @@
+name: Mobile approval pilot
+on:
+  pull_request:
+    paths:
+      - 'pilots/mobile-approval/**'
+      - 'lib/exact-write-gate.mjs'
+      - 'lib/project-operation-policy.mjs'
+      - 'contracts/tools.json'
+      - '.github/workflows/mobile-approval.yml'
+  push:
+    paths:
+      - 'pilots/mobile-approval/**'
+      - 'lib/exact-write-gate.mjs'
+      - 'lib/project-operation-policy.mjs'
+      - 'contracts/tools.json'
+      - '.github/workflows/mobile-approval.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-mobile-approval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pilots/mobile-approval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
