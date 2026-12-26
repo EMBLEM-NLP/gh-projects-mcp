@@ -80,3 +80,22 @@ audit, claimed journal and deadline without an intervening await at handoff.
    Retain sanitized evidence and confirmed durable journal state; no retry,
    reset or new native action after uncertainty. Any further prepare after a
    terminal decline must be separately authorized and newly preflighted.
+
+## Additional source-only safeguards (not an installed launcher)
+The exact target now includes two previously verified DATE field IDs in
+Implemented/Completed order and the independently reviewed complete ordered
+project item IDs. The reader refuses absent/duplicate or retyped date fields,
+any populated date value, or item-order drift, before and after creation.
+The audit binds those controls to the single append effect. The signed owner
+bridge uses the branded monotonic/wall-clock latch. No generic mutation backend
+is accepted, and native ACK/readback must fit the consumed approval deadline.
+The trusted host must supply operation-specific new-session admission proof
+bound to this exact intent, audit, project and repository, preserving the old
+quarantine, and independently read actual UI view order and default view.
+Neither callback may be supplied by the review requester; neither is implemented
+by these synthetic tests. A historical issue recovery receipt is not a view
+continuation. Before any real use, additionally bind the actual verified DATE
+receipt bytes to their native identities, verify complete native controls and
+the live read-only transport allowlist, and measure the complete preflight and
+post-approval readback inside the unchanged 180-second window. No new routes,
+actual credentials, session admission, or live execution have been authorized.

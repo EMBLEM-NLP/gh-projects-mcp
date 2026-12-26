@@ -3,7 +3,7 @@ import{REPOSITORY_READ_QUERY,DRAFT_READ_QUERY}from'./membership-conversion-reade
 import{createFixedViewCreateReader,viewCreateMutation}from'./view-create-plan.mjs';
 import{normalizeView}from'../../lib/view-api.mjs';
 import{readProjectItems}from'../../lib/project-reads.mjs';
-const target={owner:'FIXTURE',number:22,projectId:'PVT_DISPOSABLE',repoOwner:'FIXTURE',githubLogin:'fixture-owner',repo:'private-canary',repositoryId:'R_PRIVATE',controlViewId:'PVTV_CONTROL',newName:'Disposable New View',visibleFieldIds:['PVTF_TEXT','PVTSSF_STATUS']};
+const target={owner:'FIXTURE',number:22,projectId:'PVT_DISPOSABLE',repoOwner:'FIXTURE',githubLogin:'fixture-owner',repo:'private-canary',repositoryId:'R_PRIVATE',controlViewId:'PVTV_CONTROL',newName:'Disposable New View',visibleFieldIds:['PVTF_TEXT','PVTSSF_STATUS'],dateFieldIds:['PVTF_IMPLEMENTED','PVTF_COMPLETED'],orderedItemIds:['PVTI_DRAFT','PVTI_DRAFT2']};
 const page=nodes=>({totalCount:nodes.length,nodes,pageInfo:{hasNextPage:false,endCursor:null}});
 const record={id:'I_SOURCE',number:1,title:'Membership canary',body:'source',url:'https://github.com/FIXTURE/private-canary/issues/1',state:'OPEN',repository:{id:'R_PRIVATE'},assignees:page([]),labels:page([]),milestone:null};
 const _converted={...record,id:'I_CREATED',number:2,title:'Conversion canary',body:'draft exact',url:'https://github.com/FIXTURE/private-canary/issues/2'};
@@ -16,7 +16,7 @@ const draftRow={id:'PVTI_DRAFT',type:'DRAFT_ISSUE',isArchived:false,createdAt:'2
 const _nativeRow=r=>({id:'PVTI_'+r.id,type:'ISSUE',isArchived:false,createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',content:{id:r.id,number:r.number,title:r.title,body:r.body,url:r.url,state:r.state,repository:{nameWithOwner:'FIXTURE/private-canary'},__typename:'Issue'},fieldValues:page([value,{__typename:'ProjectV2ItemFieldRepositoryValue'}])});
 const clone=structuredClone;
 function fixture(){
- const backing={items:[clone(draftRow)],records:[clone(record)],fields:[clone(field),clone(textField)],views:[],nativeViews:[],statusUpdates:[{id:'PSU_FIXTURE',body:'control status',status:'ON_TRACK'}],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
+ const backing={items:[clone(draftRow),{...clone(draftRow),id:'PVTI_DRAFT2',content:{...clone(draft),id:'DI_CONTROL',title:'Control draft'}}],records:[clone(record)],fields:[clone(field),clone(textField),{id:'PVTF_IMPLEMENTED',name:'Implemented',dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:'PVTF_COMPLETED',name:'Completed',dataType:'DATE',isIssueField:false,type:'ProjectV2Field'}],views:[],nativeViews:[],statusUpdates:[{id:'PSU_FIXTURE',body:'control status',status:'ON_TRACK'}],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
  const raw=(id,name,number)=>({id,name,number,layout:'TABLE_LAYOUT',filter:'status:Todo',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',configuration:{visibleFields:{nodes:[{id:field.id,name:field.name,dataType:field.dataType,__typename:field.type}],pageInfo:{hasNextPage:false,endCursor:null}}},sortByFields:page([]),groupByFields:page([]),verticalGroupByFields:page([])});
  backing.nativeViews=[raw(target.controlViewId,'Control View',1),raw('PVTV_PEER','Existing peer',2)];
  const syncViews=()=>{backing.views=backing.nativeViews.map(normalizeView)};
@@ -63,6 +63,8 @@ function fixture(){
    if(backing.badOrder)backing.nativeViews.unshift(newView);else backing.nativeViews.push(newView);
    if(backing.collateral)backing.nativeViews[0].filter='changed';
    if(backing.statusCollateral)backing.statusUpdates[0].body='changed';
+   if(backing.dateCollateral){const a=backing.items[0].fieldValues;const date={__typename:'ProjectV2ItemFieldDateValue',date:'2026-01-01',field:{id:'PVTF_COMPLETED',name:'Completed'}};backing.items[0].fieldValues=page([...a.nodes,date]);}
+   if(backing.itemOrderCollateral)backing.items.reverse();
    if(backing.incompleteAfterWrite)newView.configuration.visibleFields.pageInfo.hasNextPage=true;
    syncViews();
    if(backing.throwAck)throw Error('lost ACK');
@@ -96,7 +98,7 @@ function auditedFixture(t){
  const date=()=>new Date(now).toISOString(),proof=url=>({sourceUrl:url,evidenceSha256:'a'.repeat(64),observedAt:date()});
  const project='https://github.com/orgs/FIXTURE/projects/22',repo='https://github.com/FIXTURE/private-canary',org='https://github.com/organizations/FIXTURE/settings';
  const audit={schema:'view-create-owner-audit-v1',qualificationOnly:true,reviewerLogin:'fixture-owner',target,auditedAt:date(),expiresAt:new Date(now+20*60000).toISOString(),
-  expectedEffect:{operation:op,projectId:target.projectId,name:target.newName,layout:'TABLE_LAYOUT',visibleFieldIds:target.visibleFieldIds,filter:'',sort:[],group:[],position:'append',unchanged:['existingViewOrder','peerViews','projectItems','fieldValues','repositoryRecords','workflows','statusUpdates']},
+  expectedEffect:{operation:op,projectId:target.projectId,name:target.newName,layout:'TABLE_LAYOUT',visibleFieldIds:target.visibleFieldIds,filter:'',sort:[],group:[],position:'append',unchanged:['existingViewOrder','peerViews','projectItems','fieldValues','repositoryRecords','workflows','statusUpdates'],dateFieldIds:target.dateFieldIds,orderedItemIds:target.orderedItemIds,bothDateFieldsBlank:true},
   viewReview:{...proof(project),method:'independently-reviewed-ui-tab-order-and-default-view',order:['PVTV_CONTROL','PVTV_PEER'],newTitleAbsent:true},workflows:[],
   external:{repoActions:{...proof(repo+'/actions'),observed:[]},repoHooks:{...proof(repo+'/settings/hooks'),observed:[]},orgHooks:{...proof(org+'/hooks'),observed:[]},installations:{...proof(org+'/installations'),observed:[]},knownAutomations:{...proof(org+'/installations'),observed:[],method:'independently-reviewed-known-automation-registry'},eventModel:{...proof('https://docs.github.com/en/webhooks/webhook-events-and-payloads'),possibleProjectEvents:['project','project_card','project_column','projects_v2','projects_v2_item','projects_v2_status_update'],assumesNoWebhook:false}}};
  function save(){const b=JSON.stringify(audit);writeFileSync(file,b,{mode:0o600});return hash(b);}
@@ -114,7 +116,7 @@ function auditedFixture(t){
  };
  let activePlan;
  return {f,audit,file,save,journal,backend,now:()=>now,advance:ms=>{now+=ms;},get dispatches(){return dispatches;},async prepare(digest=save()){
-  const x=await prepareAuditedViewCreateHost({target,backend,callRead:f.callRead,auditFile:file,auditSha256:digest,journal,verifyQualificationScope:scope,now:()=>now,delay:async()=>{}});activePlan=x.plan;return x;
+  const x=await prepareAuditedViewCreateHost({target,backend,callRead:f.callRead,auditFile:file,auditSha256:digest,journal,verifyQualificationScope:scope,verifyViewCreateAdmission:async request=>({request,verified:!f.backing.badAdmission,productionExcluded:true,priorQuarantinePreserved:!f.backing.badQuarantine,sessionId:f.backing.swapAdmission?'session-2':'session-1',continuationReceiptSha256:'a'.repeat(64)}),verifyIndependentViewOrder:async request=>({verified:!(f.backing.badUiOrder||f.backing.badUiAfter&&f.backing.mutations),projectId:request.projectId,auditSha256:request.auditSha256,order:f.backing.badUiOrder?[...request.order].reverse():f.backing.nativeViews.map(v=>v.id),defaultViewId:'PVTV_CONTROL'}),now:()=>now,monotonicNow:()=>now,delay:async()=>{}});activePlan=x.plan;return x;
  }};
 }
 test('exact private owner audit, UI order and no external apps required before any write',async t=>{
@@ -129,7 +131,7 @@ test('exact private owner audit, UI order and no external apps required before a
  assert.throws(()=>createExclusiveViewCreateOwnerAction({...r,plan:{...r.plan}}),/exclusive audited/i);
  assert.throws(()=>createExclusiveViewCreateOwnerAction({...r,writer:async()=>({ok:true})}),/exclusive audited/i);
 });
-for(const kind of ['verified','expired-dispatch','audit-drift'])test('actual signed owner-local registry and dispatch proof: '+kind,async t=>{
+for(const kind of ['verified','expired-dispatch','audit-drift','admission-revoked','admission-swapped','quarantine-not-preserved','ui-after-unavailable'])test('actual signed owner-local registry and dispatch proof: '+kind,async t=>{
  const a=auditedFixture(t),r=await a.prepare();let counter=0;
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url'),publicKey=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));
  function signed(v){const clientData=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:v.options.challenge,origin,crossOrigin:false}));const c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([sha(rpID),Buffer.from([5]),c]);return{id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:clientData.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,sha(clientData)]),key.privateKey).toString('base64url')}};}
@@ -146,10 +148,14 @@ for(const kind of ['verified','expired-dispatch','audit-drift'])test('actual sig
  assert.equal(review.display.newView,target.newName);assert.deepEqual(review.display.visibleFieldIds,target.visibleFieldIds);assert.deepEqual(review.display.orderedFields.map(x=>x.name),['Notes','Status']);
  if(kind==='expired-dispatch')a.f.backing.expireAtDispatch=true;
  if(kind==='audit-drift'){a.audit.expectedEffect.name='WRONG';a.save();}
+ if(kind==='admission-revoked')a.f.backing.badAdmission=true;
+ if(kind==='admission-swapped')a.f.backing.swapAdmission=true;
+ if(kind==='quarantine-not-preserved')a.f.backing.badQuarantine=true;
+ if(kind==='ui-after-unavailable')a.f.backing.badUiAfter=true;
  let outcome;try{outcome=await registry.decide('owner',req.id,{decision:'approve',assertion:signed(review)});}catch{}
  if(kind==='verified'){assert.equal(outcome.status,'executed');assert.equal(a.dispatches,1);assert.equal(await a.journal.state(r.plan.intentKey),'verified');}
- else{assert.equal(a.dispatches,0);assert.equal(quarantined,true);assert.ok(outcome===undefined||outcome.status==='uncertain');}
- await assert.rejects(registry.request('owner',op,args));assert.equal(a.dispatches,kind==='verified'?1:0);
+ else{assert.equal(a.dispatches,kind==='ui-after-unavailable'?1:0);assert.equal(quarantined,true);assert.ok(outcome===undefined||outcome.status==='uncertain');}
+ await assert.rejects(registry.request('owner',op,args));assert.equal(a.dispatches,['verified','ui-after-unavailable'].includes(kind)?1:0);
 });
 
 import {createOwnerCanaryHost} from './owner-canary-host.mjs';
@@ -183,4 +189,21 @@ for(const decision of ['deny','approve'])test('actual owner-only HTTP handler vi
  assert.equal(final.pending,null);assert.equal(final.configuredActions[0].intentState,decision==='approve'?'verified':'unavailable');
  assert.equal((await call('operator','/api/canary/prepare',{action:'view-create'})).code,409);
  assert.equal((await call('operator',path+'/decision',{decision:'deny'})).code,409);
+});
+
+test('review preparation refuses absent independent admission/order and mismatched DATE audit',async t=>{
+ const a=auditedFixture(t);
+ for(const [key,pattern] of [['badAdmission',/session admission/],['badQuarantine',/session admission/],['badUiOrder',/independent UI order/]]){
+  a.f.backing[key]=true;await assert.rejects(a.prepare(),pattern);a.f.backing[key]=false;
+ }
+ a.audit.expectedEffect.dateFieldIds=[...a.audit.expectedEffect.dateFieldIds].reverse();await assert.rejects(a.prepare(),/exact view creation effect/);
+ assert.equal(a.dispatches,0);
+});
+
+test('branded view clock permanently rejects rollback and caught-up wall time',async t=>{
+ const a=auditedFixture(t),r=await a.prepare();
+ a.advance(10);await r.plan.read();
+ a.advance(-1);await assert.rejects(r.plan.read(),/clock rollback/);
+ a.advance(20);await assert.rejects(r.plan.read(),/clock invalidated/);
+ assert.equal(a.dispatches,0);
 });

@@ -21,8 +21,20 @@ const repoUrl=t=>'https://github.com/'+t.repoOwner+'/'+t.repo;
 const orgUrl=t=>'https://github.com/organizations/'+t.owner+'/settings';
 const events=['project','project_card','project_column','projects_v2','projects_v2_item','projects_v2_status_update'];
 const unchanged=['existingViewOrder','peerViews','projectItems','fieldValues','repositoryRecords','workflows','statusUpdates'];
+// Same permanent rollback latch/forward reanchor pattern as issue creation.
+// The exact owner bridge mints its deadline with this branded clock.
+function anchoredClock(wallNow,monoNow){
+ const sample=f=>{const v=f();if(!Number.isSafeInteger(v)||v<0)fail('invalid trusted clock');return v;};
+ let wall=sample(wallNow),mono=sample(monoNow),anchorWall=wall,anchorMono=mono,failed=false;
+ return ()=>{if(failed)fail('view session clock invalidated');try{
+  const w=sample(wallNow),m=sample(monoNow);if(w<wall||m<mono)fail('view session clock rollback');
+  const projected=anchorWall+(m-anchorMono);if(!Number.isSafeInteger(projected))fail('view session clock overflow');
+  wall=w;mono=m;if(w>projected){anchorWall=w;anchorMono=m;return w;}return projected;
+ }catch(error){failed=true;throw error;}};
+}
+
 export const VIEW_CREATE_SCOPE_QUERY='query ExactViewCreateScope($owner:String!,$number:Int!,$repo:String!){viewer{login} organization(login:$owner){login projectV2(number:$number){id number public closed url} repository(name:$repo){id nameWithOwner visibility isArchived hasIssuesEnabled}}}';
-function fixed(t){t=structuredClone(t??{});if(!eq(Object.keys(t).sort(),['controlViewId','githubLogin','newName','number','owner','projectId','repo','repoOwner','repositoryId','visibleFieldIds'].sort())||!login(t.owner)||!login(t.githubLogin)||t.repoOwner!==t.owner||typeof t.repo!=='string'||!/^[A-Za-z0-9_.-]{1,100}$/.test(t.repo)||!id(t.projectId,'PVT')||!id(t.repositoryId,'R')||!id(t.controlViewId,'PVTV')||!Number.isSafeInteger(t.number)||t.number<1||!s(t.newName)||t.newName.trim()!==t.newName||!Array.isArray(t.visibleFieldIds)||t.visibleFieldIds.length!==2||new Set(t.visibleFieldIds).size!==2||!t.visibleFieldIds.every(x=>typeof x==='string'&&/^PVT[A-Z]*_[A-Za-z0-9_-]+$/.test(x)))fail('fixed private owner, control, title and exactly two ordered columns required');return Object.freeze({...t,visibleFieldIds:Object.freeze([...t.visibleFieldIds])});}
+function fixed(t){t=structuredClone(t??{});if(!eq(Object.keys(t).sort(),['controlViewId','githubLogin','newName','number','owner','projectId','repo','repoOwner','repositoryId','visibleFieldIds','dateFieldIds','orderedItemIds'].sort())||!login(t.owner)||!login(t.githubLogin)||t.repoOwner!==t.owner||typeof t.repo!=='string'||!/^[A-Za-z0-9_.-]{1,100}$/.test(t.repo)||!id(t.projectId,'PVT')||!id(t.repositoryId,'R')||!id(t.controlViewId,'PVTV')||!Number.isSafeInteger(t.number)||t.number<1||!s(t.newName)||t.newName.trim()!==t.newName||!Array.isArray(t.visibleFieldIds)||t.visibleFieldIds.length!==2||new Set(t.visibleFieldIds).size!==2||!t.visibleFieldIds.every(x=>typeof x==='string'&&/^PVT[A-Z]*_[A-Za-z0-9_-]+$/.test(x)))fail('fixed private owner, control, title and exactly two ordered columns required');if(!Array.isArray(t.dateFieldIds)||t.dateFieldIds.length!==2||!t.dateFieldIds.every(x=>id(x,'PVTF'))||new Set(t.dateFieldIds).size!==2||!Array.isArray(t.orderedItemIds)||!t.orderedItemIds.length||!t.orderedItemIds.every(x=>id(x,'PVTI'))||new Set(t.orderedItemIds).size!==t.orderedItemIds.length)fail('exact DATE identity and item order required');return Object.freeze({...t,visibleFieldIds:Object.freeze([...t.visibleFieldIds]),dateFieldIds:Object.freeze([...t.dateFieldIds]),orderedItemIds:Object.freeze([...t.orderedItemIds])});}
 function bytes(file){
  if(typeof process.getuid!=='function'||typeof file!=='string'||!isAbsolute(file)||realpathSync(file)!==file||!owned(lstatSync(dirname(file)),true))fail('owner-only audit directory required');
  const fd=openSync(file,constants.O_RDONLY|constants.O_NOFOLLOW);
@@ -34,7 +46,7 @@ function audit({target,file,digest,now},preparing=false){
  let a;try{a=JSON.parse(raw.toString('utf8'));}catch{fail('audit invalid');}
  const made=Date.parse(a?.auditedAt),expires=Date.parse(a?.expiresAt);
  if(a?.schema!=='view-create-owner-audit-v1'||a.qualificationOnly!==true||a.reviewerLogin!==target.githubLogin||!eq(a.target,target)||!Number.isSafeInteger(t)||!Number.isFinite(made)||!Number.isFinite(expires)||made>t||expires<=t||expires-made>MAX||t-made>MAX||preparing&&expires-t<MIN)fail('fresh exact isolated owner audit required');
- if(!eq(a.expectedEffect,{operation:op,projectId:target.projectId,name:target.newName,layout:'TABLE_LAYOUT',visibleFieldIds:target.visibleFieldIds,filter:'',sort:[],group:[],position:'append',unchanged}))fail('exact view creation effect required');
+ if(!eq(a.expectedEffect,{operation:op,projectId:target.projectId,name:target.newName,layout:'TABLE_LAYOUT',visibleFieldIds:target.visibleFieldIds,filter:'',sort:[],group:[],position:'append',unchanged,dateFieldIds:target.dateFieldIds,orderedItemIds:target.orderedItemIds,bothDateFieldsBlank:true}))fail('exact view creation effect required');
  if(a.viewReview?.method!=='independently-reviewed-ui-tab-order-and-default-view'||!Array.isArray(a.viewReview?.order)||!a.viewReview.order.includes(target.controlViewId)||new Set(a.viewReview.order).size!==a.viewReview.order.length||!a.viewReview.order.every(x=>id(x,'PVTV'))||a.viewReview?.newTitleAbsent!==true)fail('reviewed UI order and unique title required');
  evidence(a.viewReview,projectUrl(target),t);
  const e=a.external,repo=repoUrl(target),org=orgUrl(target);
@@ -56,11 +68,12 @@ async function verifyWorkflows(backend,t,workflows,a,now){
  }
 }
 export function isAuditedViewCreateBinding(plan,writer,journal){const b=bindings.get(plan);return !!b&&b.writer===writer&&b.journal===journal;}
+export function auditedViewCreateClock(plan,writer,journal){if(!isAuditedViewCreateBinding(plan,writer,journal))fail('owner clock not bound');return bindings.get(plan).now;}
 export function auditedViewCreateSummary(plan,writer,journal){if(!isAuditedViewCreateBinding(plan,writer,journal))fail('owner summary not bound');return bindings.get(plan).summary;}
-export async function prepareAuditedViewCreateHost({target,backend,callRead,auditFile,auditSha256,journal,verifyQualificationScope,now=Date.now,delay}={}){
+export async function prepareAuditedViewCreateHost({target,backend,callRead,auditFile,auditSha256,journal,verifyQualificationScope,verifyViewCreateAdmission,verifyIndependentViewOrder,now=Date.now,monotonicNow=()=>Math.floor(performance.now()),delay}={}){
  target=fixed(target);
- if(![backend?.gql,backend?.gqlWithApprovalDeadline,backend?.gh,callRead,journal?.state,journal?.claim,journal?.finish,verifyQualificationScope,now].every(f=>typeof f==='function'))fail('trusted deadline-capable native adapter, fixed disposable scope and journal required');
- const cfg={target,file:auditFile,digest:auditSha256,now},initial=audit(cfg,true);
+ if(![backend?.gql,backend?.gqlWithApprovalDeadline,backend?.gh,callRead,journal?.state,journal?.claim,journal?.finish,verifyQualificationScope,verifyViewCreateAdmission,verifyIndependentViewOrder,now,monotonicNow].every(f=>typeof f==='function'))fail('trusted deadline-capable native adapter, fixed disposable scope and journal required');
+ now=anchoredClock(now,monotonicNow);const cfg={target,file:auditFile,digest:auditSha256,now},initial=audit(cfg,true);
  const coords=Object.freeze({owner:target.owner,number:target.number,projectId:target.projectId,repositoryId:target.repositoryId,repo:target.repo});
  const scopeFingerprint=hash(canonical(['view-create-qualification-v1',coords]));
  async function exactQualification(){
@@ -75,12 +88,22 @@ export async function prepareAuditedViewCreateHost({target,backend,callRead,audi
    if(!eq(await externalInventory(backend,target),[]))fail('installed app detected');audit(cfg);
    return {verified:true,projectId:project.id,repositoryId:repository.id,scopeFingerprint:fp,auditId:auditSha256,externalSideEffectsExcluded:true,workflowTriggersVerified:true};
   }});
- let first;
+ let first,admission,planIntent;
+ // Source-only host seam. An operation-specific new-session authority must
+ // independently implement this proof; no recovered issue capability is reused.
+ async function checkAdmission(stage){
+  const request=Object.freeze({operation:op,stage,scopeFingerprint,auditSha256,intentKey:planIntent,projectId:target.projectId,repositoryId:target.repositoryId});
+  const result=await verifyViewCreateAdmission(request);
+  if(!result||!eq(result.request,request)||result.verified!==true||result.productionExcluded!==true||result.priorQuarantinePreserved!==true||!sha(result.continuationReceiptSha256)||!s(result.sessionId)||admission&&!eq(admission,{sessionId:result.sessionId,continuationReceiptSha256:result.continuationReceiptSha256}))fail('new exact view session admission unavailable');
+  if(!admission)admission=Object.freeze({sessionId:result.sessionId,continuationReceiptSha256:result.continuationReceiptSha256});
+  audit(cfg);
+ }
  const readState=async()=>{const state=await nativeReadState(),a=audit(cfg),added=state.views.filter(v=>!a.viewReview.order.includes(v.id));
   if(!eq(state.viewOrder,a.viewReview.order)&&!(added.length===1&&added[0].name===target.newName&&eq(state.viewOrder,[...a.viewReview.order,added[0].id])))fail('native and independently reviewed UI tab order disagree');
-  if(!first){if(!eq(state.viewOrder,initial.viewReview.order))fail('native and independently reviewed UI tab order disagree');first=structuredClone(state);}
+  const defaultView=state.views.find(v=>v.number===1);const observed=await verifyIndependentViewOrder(Object.freeze({operation:op,projectId:target.projectId,auditSha256,order:Object.freeze([...state.viewOrder]),defaultViewId:defaultView?.id}));if(!defaultView||!eq(observed,{verified:true,projectId:target.projectId,auditSha256,order:state.viewOrder,defaultViewId:defaultView.id}))fail('independent UI order or default view unavailable');audit(cfg);
+  if(planIntent)await checkAdmission('read');if(!first){if(!eq(state.viewOrder,initial.viewReview.order))fail('native and independently reviewed UI tab order disagree');first=structuredClone(state);}
   return state;};
- const plan0=await createFixedViewCreatePlan({target,readState});
+ const plan0=await createFixedViewCreatePlan({target,readState});planIntent=plan0.intentKey;await checkAdmission('prepare');
  if(await journal.state(plan0.intentKey)!==null)fail('intent already claimed');
  const orderedFields=Object.freeze(target.visibleFieldIds.map(id=>{const f=first.fields.find(x=>x.id===id);if(!f)fail('field label missing');return Object.freeze({id,name:f.name});}));
  const plan=Object.freeze({...plan0,display:Object.freeze({...plan0.display,orderedFields,position:'Append after existing views',sort:'None',group:'None'}),assertPreparationWindow(){audit(cfg,true);}});
@@ -90,14 +113,14 @@ export async function prepareAuditedViewCreateHost({target,backend,callRead,audi
  const writer=createFixedViewCreateWriter({plan,target,journal,delay,backend:Object.freeze({
   async gqlWithApprovalDeadline(q,flags,deadline){
    if(nativeAttempted||q!==document||!eq(flags,expected)||await journal.state(plan.intentKey)!=='claimed')fail('only exact claimed native view creation');
-   assertApprovalDeadline(deadline);audit(cfg);
+   assertApprovalDeadline(deadline);await checkAdmission('dispatch');if(await journal.state(plan.intentKey)!=='claimed')fail('durable claim changed after admission');assertApprovalDeadline(deadline);audit(cfg);
    // Final pre-dispatch guard after last awaited claim. The launcher must
    // enforce the same trusted deadline inside its actual spawn/HTTP adapter.
    if(nativeAttempted)fail('already attempted');nativeAttempted=true;
    return backend.gqlWithApprovalDeadline(document,expected,deadline);
   }
  })});
- const summary=Object.freeze({title:'Create one new table view',viewName:target.newName,projectNumber:target.number,layout:'Table',orderedFields,filter:'Blank',sort:'None',group:'None',position:'Append after existing views',existingViewsUnchanged:true});
- bindings.set(plan,{writer,journal,summary});
+ const summary=Object.freeze({title:'Create one new table view',viewName:target.newName,projectNumber:target.number,layout:'Table',orderedFields,filter:'Blank',sort:'None',group:'None',position:'Append after existing views',existingViewsUnchanged:true,bothDateFieldsBlank:true,dateFieldIds:target.dateFieldIds,orderedItemIds:target.orderedItemIds});
+ bindings.set(plan,{writer,journal,summary,now});
  return Object.freeze({plan,writer,journal,summary,preflight:Object.freeze({verifiedReadOnly:true,scopeFingerprint,auditSha256,expiresAt:initial.expiresAt})});
 }

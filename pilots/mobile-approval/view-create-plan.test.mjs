@@ -1,9 +1,9 @@
-import{test}from'node:test';import assert from'node:assert/strict';
+import{test}from'node:test';import{assertApprovalDeadline,mintApprovalDeadline}from'../../lib/approval-deadline.mjs';import assert from'node:assert/strict';
 import{REPOSITORY_READ_QUERY,DRAFT_READ_QUERY}from'./membership-conversion-reader.mjs';
 import{createFixedViewCreateReader,createFixedViewCreatePlan,createFixedViewCreateWriter,viewCreateMutation}from'./view-create-plan.mjs';
 import{normalizeView}from'../../lib/view-api.mjs';
 import{readProjectItems}from'../../lib/project-reads.mjs';
-const target={owner:'FIXTURE',number:22,projectId:'PVT_DISPOSABLE',repoOwner:'FIXTURE',repo:'private-canary',repositoryId:'R_PRIVATE',controlViewId:'PVTV_CONTROL',newName:'Disposable New View',visibleFieldIds:['PVTF_TEXT','PVTSSF_STATUS']};
+const target={owner:'FIXTURE',number:22,projectId:'PVT_DISPOSABLE',repoOwner:'FIXTURE',repo:'private-canary',repositoryId:'R_PRIVATE',controlViewId:'PVTV_CONTROL',newName:'Disposable New View',visibleFieldIds:['PVTF_TEXT','PVTSSF_STATUS'],dateFieldIds:['PVTF_IMPLEMENTED','PVTF_COMPLETED'],orderedItemIds:['PVTI_DRAFT','PVTI_DRAFT2']};
 const page=nodes=>({totalCount:nodes.length,nodes,pageInfo:{hasNextPage:false,endCursor:null}});
 const record={id:'I_SOURCE',number:1,title:'Membership canary',body:'source',url:'https://github.com/FIXTURE/private-canary/issues/1',state:'OPEN',repository:{id:'R_PRIVATE'},assignees:page([]),labels:page([]),milestone:null};
 const _converted={...record,id:'I_CREATED',number:2,title:'Conversion canary',body:'draft exact',url:'https://github.com/FIXTURE/private-canary/issues/2'};
@@ -16,7 +16,7 @@ const draftRow={id:'PVTI_DRAFT',type:'DRAFT_ISSUE',isArchived:false,createdAt:'2
 const _nativeRow=r=>({id:'PVTI_'+r.id,type:'ISSUE',isArchived:false,createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',content:{id:r.id,number:r.number,title:r.title,body:r.body,url:r.url,state:r.state,repository:{nameWithOwner:'FIXTURE/private-canary'},__typename:'Issue'},fieldValues:page([value,{__typename:'ProjectV2ItemFieldRepositoryValue'}])});
 const clone=structuredClone;
 function fixture(){
- const backing={items:[clone(draftRow)],records:[clone(record)],fields:[clone(field),clone(textField)],views:[],nativeViews:[],statusUpdates:[{id:'PSU_FIXTURE',body:'control status',status:'ON_TRACK'}],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
+ const backing={items:[clone(draftRow),{...clone(draftRow),id:'PVTI_DRAFT2',content:{...clone(draft),id:'DI_CONTROL',title:'Control draft'}}],records:[clone(record)],fields:[clone(field),clone(textField),{id:'PVTF_IMPLEMENTED',name:'Implemented',dataType:'DATE',isIssueField:false,type:'ProjectV2Field'},{id:'PVTF_COMPLETED',name:'Completed',dataType:'DATE',isIssueField:false,type:'ProjectV2Field'}],views:[],nativeViews:[],statusUpdates:[{id:'PSU_FIXTURE',body:'control status',status:'ON_TRACK'}],workflows:[],repoId:target.repositoryId,visibility:'PRIVATE',audit:true,external:true,calls:[],draftAssignees:[],changeOnRead:false};
  const raw=(id,name,number)=>({id,name,number,layout:'TABLE_LAYOUT',filter:'status:Todo',createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z',configuration:{visibleFields:{nodes:[{id:field.id,name:field.name,dataType:field.dataType,__typename:field.type}],pageInfo:{hasNextPage:false,endCursor:null}}},sortByFields:page([]),groupByFields:page([]),verticalGroupByFields:page([])});
  backing.nativeViews=[raw(target.controlViewId,'Control View',1),raw('PVTV_PEER','Existing peer',2)];
  const syncViews=()=>{backing.views=backing.nativeViews.map(normalizeView)};
@@ -63,6 +63,8 @@ function fixture(){
    if(backing.badOrder)backing.nativeViews.unshift(newView);else backing.nativeViews.push(newView);
    if(backing.collateral)backing.nativeViews[0].filter='changed';
    if(backing.statusCollateral)backing.statusUpdates[0].body='changed';
+   if(backing.dateCollateral){const a=backing.items[0].fieldValues;const date={__typename:'ProjectV2ItemFieldDateValue',date:'2026-01-01',field:{id:'PVTF_COMPLETED',name:'Completed'}};backing.items[0].fieldValues=page([...a.nodes,date]);}
+   if(backing.itemOrderCollateral)backing.items.reverse();
    if(backing.incompleteAfterWrite)newView.configuration.visibleFields.pageInfo.hasNextPage=true;
    syncViews();
    if(backing.throwAck)throw Error('lost ACK');
@@ -73,6 +75,7 @@ function fixture(){
  const list=backing.nativeViews;let node=clone(list[idx]);if(idx===1&&backing.badCursor)node.id=list[0].id;
  return {data:{organization:{projectV2:{id:target.projectId,url:'https://github.com/orgs/FIXTURE/projects/22',updatedAt:'2026-01-01T00:00:00Z',views:{totalCount:list.length,nodes:[node],pageInfo:{hasNextPage:idx+1<list.length,endCursor:idx+1<list.length?String(idx+1):null}}}}}};
  }};
+ backend.gqlWithApprovalDeadline=(q,flags,deadline)=>{assertApprovalDeadline(deadline);return backend.gql(q,...flags)};
  const readState=createFixedViewCreateReader({target,callRead,query,verifyIsolation,backend,ownerRoot:()=> 'organization'});
  return {backing,readState,backend,syncViews};
 }
@@ -97,7 +100,7 @@ test('exact create refuses filter including empty, reordered fields, pruning, no
  f.backing.badCursor=true;await assert.rejects(plan.read());f.backing.badCursor=false;
  f.backing.audit=false;await assert.rejects(plan.read());assert.equal(f.backing.mutations??0,0);
 });
-for(const mode of ['verified','badAck','badNumber','throwAck','badFields','reversedFields','badSort','badGroup','badFilter','badLayout','badOrder','collateral','statusCollateral','incompleteAfterWrite','expired-during-read'])test('actual signed WebAuthn exact create, native receipt + independent state: '+mode,async t=>{
+for(const mode of ['verified','badAck','badNumber','throwAck','badFields','reversedFields','badSort','badGroup','badFilter','badLayout','badOrder','collateral','statusCollateral','dateCollateral','itemOrderCollateral','incompleteAfterWrite','expired-during-read'])test('actual signed WebAuthn exact create, native receipt + independent state: '+mode,async t=>{
  const f=fixture(),plan=await createFixedViewCreatePlan({target,readState:f.readState}),directory=mkdtempSync(join(tmpdir(),'view-create-signed-'));
  let journal=openCanaryJournal(directory),counter=0,now=1000;
  t.after(()=>{journal.close();rmSync(directory,{recursive:true,force:true});});
@@ -122,4 +125,34 @@ for(const mode of ['verified','badAck','badNumber','throwAck','badFields','rever
  if(mode==='expired-during-read')assert.equal((await plan.read()).before,true);
  assert.equal(await journal.state(plan.intentKey),mode==='verified'?'verified':'uncertain');await assert.rejects(disp.request('caller',op,args));
  journal.close();journal=openCanaryJournal(directory);await assert.rejects(create().request('caller',op,args));assert.equal(f.backing.mutations??0,mode==='expired-during-read'?0:1);
+});
+
+test('exact DATE identities, blank values and reviewed item ordering required before plan',async()=>{
+ const f=fixture(),base=await f.readState();
+ for(const [label,mutate] of [
+  ['missing Implemented',x=>x.fields=x.fields.filter(f=>f.id!=='PVTF_IMPLEMENTED')],
+  ['wrong Completed ID',x=>x.fields.find(f=>f.id==='PVTF_COMPLETED').id='PVTF_OTHER'],
+  ['wrong DATE type',x=>x.fields.find(f=>f.id==='PVTF_COMPLETED').dataType='TEXT'],
+  ['duplicate DATE name',x=>x.fields.push({...x.fields.find(f=>f.id==='PVTF_COMPLETED'),id:'PVTF_OTHER'})],
+  ['populated DATE',x=>x.items[0].projectFieldValues.PVTF_COMPLETED={type:'ProjectV2ItemFieldDateValue',date:'2026-01-01'}],
+  ['null-valued DATE node',x=>x.items[0].projectFieldValues.PVTF_IMPLEMENTED=null],
+  ['reordered project items',x=>x.items.reverse()]
+ ]){const state=clone(base);mutate(state);await assert.rejects(createFixedViewCreatePlan({target,readState:async()=>state}),undefined,label);}
+});
+test('writer has no generic mutation fallback and rejects late ACK or lost claim',async()=>{
+ for(const mode of ['generic-only','late-ack','lost-claim']){
+  const f=fixture(),plan=await createFixedViewCreatePlan({target,readState:f.readState});
+  let now=1000,claimed='claimed',calls=0;
+  const journal={state:async()=>claimed},deadline=mintApprovalDeadline(4000,()=>now);
+  const backend={gql:f.backend.gql};
+  if(mode!=='generic-only')backend.gqlWithApprovalDeadline=async(...argv)=>{
+   calls++;const result=await f.backend.gqlWithApprovalDeadline(...argv);
+   if(mode==='late-ack')now=4000;
+   if(mode==='lost-claim')claimed='uncertain';
+   return result;
+  };
+  if(mode==='generic-only')assert.throws(()=>createFixedViewCreateWriter({plan,target,backend,journal}),/native backend/);
+  else await assert.rejects(createFixedViewCreateWriter({plan,target,backend,journal,delay:async()=>{}})(op,args,deadline));
+  assert.equal(calls,mode==='generic-only'?0:1);
+ }
 });
