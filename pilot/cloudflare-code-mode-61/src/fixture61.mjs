@@ -7,7 +7,8 @@ const lockedNames = `gh_issue_close gh_issue_create gh_issue_edit gh_label_ensur
 export const policy=Object.freeze(Object.fromEntries([['read',readNames],['proposal',proposalNames],['locked',lockedNames]].flatMap(([kind,names])=>names.map(name=>[name,kind]))));
 const tools=new Map(manifest.tools.map(t=>[t.name,t]));
 if(manifest.toolCount!==61 || tools.size!==61 || Object.keys(policy).length!==61 || [...tools.keys()].some(t=>!Object.hasOwn(policy,t))) throw Error('Contract policy drift');
-export const pinnedRevision='b2e5e70719b18520550152ca4d0f8464ac23a1c0';
+// Protocol fixture identity, not the executing source checkout.
+export const fixtureRevision='b2e5e70719b18520550152ca4d0f8464ac23a1c0';
 export const contract=manifest;
 const getRef=(pointer,root)=>{
  if(!pointer.startsWith('#/')) throw Error('Unsupported schema ref');
@@ -85,14 +86,14 @@ const item={id:F.itemId,title:'Fixture A',status:'Todo'};
 const view={id:'PVTV_SYNTHETIC',name:'Fixture board',layout:'BOARD_LAYOUT'};
 const workflow={id:'PVTW_SYNTHETIC',number:1,name:'Fixture workflow'};
 const payloads={
- gh_auth_status:{authenticated:true,identity:'fixture-only'},gh_deployment_drift:{state:'synthetic',sourceRevision:pinnedRevision},
+ gh_auth_status:{authenticated:true,identity:'fixture-only'},gh_deployment_drift:{state:'synthetic',fixtureRevision},
  gh_issue_inspect:{issue,dependencyStatus:'complete',blockedBy:[],blocking:[]},gh_issue_list:{issues:[issue]},gh_pr_list:{pullRequests:[]},
  gh_preflight:{runtime:'synthetic-only',liveGitHub:false,browserUi:'unavailable'},
  gh_project_access:{project,visibility:'PRIVATE'},gh_project_field_list:{fields:[field]},gh_project_issue_fields:{fields:[]},gh_project_item_list:{items:[item],totalCount:1,hasNextPage:false},
  gh_project_item_scope:{projectId:F.projectId,itemId:F.itemId,fieldId:F.fieldId,inScope:true},gh_project_list:{projects:[project],totalCount:1},
  gh_project_snapshot:{project,fields:[field],items:[item],views:[view]},gh_project_view:{project,views:[view]},gh_project_views_list:{views:[view]},
  gh_project_workflow_list:{workflows:[workflow],hasNextPage:false},gh_project_workflow_view:{workflow},gh_resource_links:{links:[]},
- gh_runtime_version:{version:manifest.serverVersion,sourceRevision:pinnedRevision,transport:'synthetic-code-mode-fixture'},
+ gh_runtime_version:{version:manifest.serverVersion,fixtureRevision,transport:'synthetic-code-mode-fixture'},
  gh_status_update_list:{nodes:[],hasNextPage:false},gh_tool_inventory:{registered:61,read:21,proposal:7,locked:33,catalogHash}
 };
 export const spec={
@@ -119,7 +120,7 @@ export function createRequest(maxCalls=8){
   if(name==='gh_project_workflow_autoadd_configure' || ((name==='gh_project_view_edit'||name==='gh_project_view_create')&&(Object.hasOwn(opts.body,'groupBy')||opts.body.views?.some(v=>Object.hasOwn(v,'groupBy')))))return response(name,'capability_unavailable',{capability:'browser-ui'});
   if(policy[name]==='locked')return response(name,'blocked');
   if(stable(opts.body)!==stable(fixtureArgs[name]))return response(name,'scope_denied');
-  if(policy[name]==='proposal')return response(name,'proposal_required',{proposal:{digest:hash({name,args:opts.body,revision:pinnedRevision}),operation:name,arguments:structuredClone(opts.body),inert:true,approvalRecorded:false}});
+  if(policy[name]==='proposal')return response(name,'proposal_required',{proposal:{digest:hash({name,args:opts.body,revision:fixtureRevision}),operation:name,arguments:structuredClone(opts.body),inert:true,approvalRecorded:false}});
   return response(name,'fixture_read',{data:structuredClone(payloads[name])});
  };
 }

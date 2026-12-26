@@ -66,3 +66,18 @@ test('axis capability is explicitly unavailable in the synthetic API fixture, ne
  const r=await call(createRequest(),'gh_project_view_edit',set);
  assert.equal(r.code,'capability_unavailable');assert.equal(r.capability,'browser-ui:roadmapDateFields');assert.equal(r.mutationCount,0);assert.equal(r.proposal,undefined);
 });
+
+test('every proposal rejects altered target and injected approval while retaining unchanged fixture state', async()=>{
+ for(const [name,kind] of Object.entries(policy)) if(kind==='proposal'){
+  const args=fixtureArgs[name], altered=structuredClone(args);
+  const key=['projectId','itemId','owner'].find(k=>Object.hasOwn(altered,k));
+  altered[key]='OTHER';
+  assert.equal((await call(createRequest(),name,altered)).code,'scope_denied');
+  const injected=await call(createRequest(),name,{...args,approvalRecorded:true});
+  assert.equal(injected.code,'invalid_input');
+  const a=await call(createRequest(),name,args),b=await call(createRequest(),name,args);
+  assert.deepEqual(a,b);
+  assert.equal(a.proposal.inert,true);assert.equal(a.proposal.approvalRecorded,false);
+  assert.equal((await call(createRequest(),'gh_project_snapshot',fixtureArgs.gh_project_snapshot)).data.items[0].status,'Todo');
+ }
+});

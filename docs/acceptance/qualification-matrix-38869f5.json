@@ -52,7 +52,9 @@
     "Actual deployed Dot protected-read 21/21 applies only to runtime 38869f5; it includes diagnostic/offline design success and does not establish current candidate deployment or any other client acceptance.",
     "Live draft conversion was exact isolated owner-local only; direct client proposal, explicit live denial/replay, general gate deployment and authorization not established. Earlier failed preparations created no proposal or mutation; offline denial/expiry/replay/uncertain fixtures remain distinct.",
     "Live saved-view rename was exact isolated nondefault title-only owner-local; no layout/filter/sort/group/visible-field mutation or direct client proposal, explicit live denial/replay, general gate deployment or native connector authorization established.",
-    "Unassigned label creation is fixture-qualified on a source-only audited candidate based on 20ff6a2, not live or deployed; default production gh_label_ensure remains locked."
+    "Unassigned label creation is fixture-qualified on a source-only audited candidate based on 20ff6a2, not live or deployed; default production gh_label_ensure remains locked.",
+    "Exact-head 1aed5f49 actual Worker run confirmed the 61/21/7/33 synthetic receipt and explicit unavailable browser timeline axis capability. No new native writes, no deployment change, and no cross-client acceptance.",
+    "First blank Done DATE field plan and browser-only axis semantic adapter are source/fixture qualified only; no general date set, clear, axis UI driver, or production operation qualified."
   ],
   "isolation": {
     "previousProductionScratch": "Organization GitHub App issue-event subscriptions and external polling incomplete; cannot generalize isolation.",
@@ -3763,15 +3765,8 @@
     "receiptSHA256": "47f919d206e92d54a7afc13c92c957ea1591fdeabff15eff8b634046d5789c96"
   },
   "latestVerifiedDraftCI": {
-    "commit": "20ff6a2fd7c35067f79d61c82990986fd2af1675",
-    "status": "all four workflows and six jobs passed; before label source candidate",
-    "runs": [
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963586",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963610",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963588",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963616"
-    ],
-    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963616/job/160390324206",
+    "commit": "1aed5f492f88de75448308f04f8191edd9e27f74",
+    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819490/job/160409210519",
     "receipt": {
       "outcome": "passed",
       "discovery": 61,
@@ -3779,7 +3774,16 @@
       "inertProposalReceipts": 7,
       "blockedReceipts": 33,
       "egressBlocked": true,
-      "quotaEnforced": true
-    }
+      "quotaEnforced": true,
+      "browserAxisUnavailable": true
+    },
+    "limitations": "Aggregate actual Worker loopback fixture acceptance only. 33 protected receipts include 32 ordinary blocked and one explicit browser capability-unavailable. New semantic per-route evidence candidate not yet executed on an actual Worker.",
+    "runs": [
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819490",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819039",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819048",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819066"
+    ],
+    "status": "all four workflows passed; aggregate synthetic Worker evidence only"
   }
 }

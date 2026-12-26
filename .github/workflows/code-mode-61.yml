@@ -33,6 +33,7 @@ jobs:
       - name: Run pinned local Worker and actual MCP client
         env:
           WRANGLER_SEND_METRICS: 'false'
+          FIXTURE_RECEIPT_PATH: 'worker-receipts.json'
         run: |
           npm run dev -- --port 8798 >worker.log 2>&1 &
           worker=$!
@@ -47,3 +48,11 @@ jobs:
           done
           echo "Worker did not become reachable"
           exit 1
+
+      - name: Preserve ordered synthetic receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-mode-61-synthetic-receipts
+          path: pilot/cloudflare-code-mode-61/worker-receipts.json
+          if-no-files-found: error
+          retention-days: 14
