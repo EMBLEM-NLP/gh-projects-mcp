@@ -2,26 +2,26 @@
   "schemaVersion": "1.0.0",
   "status": "sanitized-acceptance-matrix-not-authorization",
   "asOf": "2026-12-26 UTC",
-  "sourceCommit": "38869f597fad3e506e102d99b06cddfccdfc5f6d",
+  "sourceCommit": "82eeebfbc10ad19334521bbf2102cef7c60e92fd",
   "sourcePR": "https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/138",
   "counts": {
     "contract": 61,
     "protectedReads": 21,
-    "liveExactOwnerOperations": 5,
-    "fixtureGatedNonLive": 4,
+    "liveExactOwnerOperations": 6,
+    "fixtureGatedNonLive": 3,
     "writeOutsideGate": 30,
     "privateExportLocked": 1,
-    "remainingWrites": 34,
-    "remainingNonReadRoutes": 35,
+    "remainingWrites": 33,
+    "remainingNonReadRoutes": 34,
     "destructiveContractTags": 11,
     "confirmationRequiredContractTags": 12
   },
   "categoryCounts": {
     "protected-read": 21,
     "write-outside-exact-gate": 30,
-    "fixture-qualified-exact-plan": 4,
+    "fixture-qualified-exact-plan": 3,
     "private-export-locked": 1,
-    "exact-live-owner-canary": 5
+    "exact-live-owner-canary": 6
   },
   "syntheticCI": {
     "run": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725",
@@ -44,7 +44,7 @@
   "evidenceLimitations": [
     "false means not independently evidenced in this matrix, not proof of permanent impossibility",
     "historical discovery/read reports do not establish current-head client acceptance",
-    "owner-local membership proof is not Dot/ChatGPT/Codex connector write acceptance",
+    "owner-local membership, conversion, view rename and label creation proof is not Dot/ChatGPT/Codex connector write acceptance",
     "synthetic Code Mode receipt is not live mutation",
     "all current production route permissions must be verified separately; no enablement is asserted",
     "corrected local stdio stage proof has 61/21/0/40, 3 live native Project view metadata reads and 2 matching views, not active tunnel deployment",
@@ -52,16 +52,18 @@
     "Actual deployed Dot protected-read 21/21 applies only to runtime 38869f5; it includes diagnostic/offline design success and does not establish current candidate deployment or any other client acceptance.",
     "Live draft conversion was exact isolated owner-local only; direct client proposal, explicit live denial/replay, general gate deployment and authorization not established. Earlier failed preparations created no proposal or mutation; offline denial/expiry/replay/uncertain fixtures remain distinct.",
     "Live saved-view rename was exact isolated nondefault title-only owner-local; no layout/filter/sort/group/visible-field mutation or direct client proposal, explicit live denial/replay, general gate deployment or native connector authorization established.",
-    "Unassigned label creation is fixture-qualified on a source-only audited candidate based on 20ff6a2, not live or deployed; default production gh_label_ensure remains locked.",
+    "Unassigned label creation has one exact owner-local live acceptance; no label assignment, general label edits or independent client proof; default production gh_label_ensure remains locked.",
     "Exact-head 1aed5f49 actual Worker run confirmed the 61/21/7/33 synthetic receipt and explicit unavailable browser timeline axis capability. No new native writes, no deployment change, and no cross-client acceptance.",
-    "First blank Done DATE field plan and browser-only axis semantic adapter are source/fixture qualified only; no general date set, clear, axis UI driver, or production operation qualified."
+    "First blank Done DATE field plan and browser-only axis semantic adapter are source/fixture qualified only; no general date set, clear, axis UI driver, or production operation qualified.",
+    "Exact-head 82eeebfb all six push/pull-request runs passed; source-only label assignment, owner-local DATE registry and fixed status writer do not add live qualification or production authorization."
   ],
   "isolation": {
     "previousProductionScratch": "Organization GitHub App issue-event subscriptions and external polling incomplete; cannot generalize isolation.",
-    "dedicatedQualification": "Separate private qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported exact membership, native draft conversion and saved-view title-only rename only. New scope/event types require fresh evidence.",
+    "dedicatedQualification": "Separate private qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported exact membership, native draft conversion and saved-view title-only rename and exact unassigned label creation only. New scope/event types require fresh evidence.",
     "membershipReceiptSHA256": "4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838",
     "conversionReceiptSHA256": "2bc1375ad8646bb43d65a0fb28dd347a29bbfe348d2eb2865058a708cd7761c5",
-    "viewRenameReceiptSHA256": "32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258"
+    "viewRenameReceiptSHA256": "32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258",
+    "labelCreationReceiptSHA256": "dcf3b690c9975041dece50d468eba938f7128d7221286d1a2336f8f918d400b9"
   },
   "tools": [
     {
@@ -313,7 +315,7 @@
       },
       "exactGate": "locked",
       "liveOwnerCanary": null,
-      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "remainingGate": "Exact additive isolated label assignment candidate source and signed offline fixture tests exist; not registered or live-qualified. Fresh issues.labeled event audit, exact created label ID, verified creation journal and separate owner passkey required. Default production issue edit stays locked; title/body/state edits and broader scope not authorized.",
       "surfaceProof": {
         "codeModeCI": {
           "discovered": true,
@@ -486,14 +488,21 @@
     },
     {
       "name": "gh_label_ensure",
-      "category": "fixture-qualified-exact-plan",
+      "category": "exact-live-owner-canary",
       "contractMetadata": {
         "destructive": false,
         "confirmationRequired": false
       },
-      "exactGate": "isolated-branded-label-plan-fixture-only-production-locked",
-      "liveOwnerCanary": null,
-      "remainingGate": "Independent offline source candidate verifies one exact new unassigned label only; default production gate still refuses gh_label_ensure. Requires fresh event-specific private isolation, explicitly enabled audited owner-only scope, user passkey, one native creation and independent readback. No existing label edits, assignment, arbitrary labels, or connector deployment.",
+      "exactGate": "narrow-audited-isolated-owner-unassigned-label-creation-production-locked",
+      "liveOwnerCanary": {
+        "scope": "One exact new unassigned label, ten to eleven active labels, zero open issues assigned, three repository issues, two existing Todo project items, six workflows.",
+        "surface": "Owner-local private Safari, not Dot/ChatGPT/Codex connector",
+        "evidence": "03:25:22 UTC exact durable verified journal increased from three to four; independent signed-in UI confirmed exact label name/description and no issue assignment.",
+        "receiptPath": "docs/acceptance/unassigned-label-creation-live-owner-acceptance-2026-12-26.md",
+        "receiptSHA256": "dcf3b690c9975041dece50d468eba938f7128d7221286d1a2336f8f918d400b9",
+        "liveDenialReplayEvidenced": false
+      },
+      "remainingGate": "No general label creation, label editing/deletion, label assignment or independent client write acceptance. Fresh exact isolated owner scope and independent readback required. Default production gate remains locked.",
       "surfaceProof": {
         "codeModeCI": {
           "discovered": true,
@@ -511,10 +520,10 @@
           "liveReadRuntimeCommit": null
         },
         "ownerLocalPrivate": {
-          "liveOwnerDecisionVerified": false,
-          "independentLocalProposalPathVerified": false,
-          "note": null,
-          "liveMutationVerifiedViaIndependentLocalProposal": false
+          "liveOwnerDecisionVerified": true,
+          "independentLocalProposalPathVerified": true,
+          "note": "Owner-local private Safari, one exact new unassigned repository label only; not connector or production authorization.",
+          "liveMutationVerifiedViaIndependentLocalProposal": true
         },
         "correctedLocalStdio": {
           "discovered": true,
@@ -3765,25 +3774,30 @@
     "receiptSHA256": "47f919d206e92d54a7afc13c92c957ea1591fdeabff15eff8b634046d5789c96"
   },
   "latestVerifiedDraftCI": {
-    "commit": "1aed5f492f88de75448308f04f8191edd9e27f74",
-    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819490/job/160409210519",
+    "commit": "82eeebfbc10ad19334521bbf2102cef7c60e92fd",
+    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889985090/job/160428911611",
     "receipt": {
       "outcome": "passed",
       "discovery": 61,
       "readReceipts": 21,
       "inertProposalReceipts": 7,
       "blockedReceipts": 33,
+      "ordinaryBlockedReceipts": 32,
+      "browserUnavailableLockedReceipts": 1,
       "egressBlocked": true,
       "quotaEnforced": true,
       "browserAxisUnavailable": true
     },
-    "limitations": "Aggregate actual Worker loopback fixture acceptance only. 33 protected receipts include 32 ordinary blocked and one explicit browser capability-unavailable. New semantic per-route evidence candidate not yet executed on an actual Worker.",
+    "limitations": "Actual Worker loopback synthetic fixture acceptance only; no independent live client mutation, deployment or authorization inferred.",
     "runs": [
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819490",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819039",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819048",
-      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51883819066"
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889980826",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889980728",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889985081",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889985087",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889985094",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51889985090"
     ],
-    "status": "all four workflows passed; aggregate synthetic Worker evidence only"
-  }
+    "status": "all six exact-head runs passed; synthetic receipt only"
+  },
+  "historicalMatrixBaseline": "38869f597fad3e506e102d99b06cddfccdfc5f6d"
 }
