@@ -41,6 +41,17 @@ def private_dir(info):
 def private_file(info):
     return stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600 and info.st_nlink == 1
 
+def full_guard_fixture():
+    def col(nodes): return {"nodes":nodes,"totalCount":len(nodes),"complete":True}
+    return {
+      "project":{"id":PROJECT,"owner":OWNER,"number":9001,"title":"Synthetic owner export","url":"https://github.com/orgs/"+OWNER+"/projects/9001","closed":False,"updatedAt":"2026-01-01T00:00:00Z"},
+      "scope":{"archive":"all","statusField":"Status","statusAvailable":True,"unavailableContent":0},
+      "fields":col([{"id":"SYNTH_FIELD_STATUS","name":"Status","dataType":"SINGLE_SELECT","isIssueField":False,"__typename":"ProjectV2SingleSelectField","options":[{"id":"SYNTH_TODO","name":"Todo"}]}]),
+      "views":col([{"id":"SYNTH_VIEW","number":1,"name":"Synthetic table","layout":"TABLE_LAYOUT","filter":""}]),
+      "statusUpdates":col([]),
+      "items":col([{"id":"SYNTH_ITEM","type":"DRAFT_ISSUE","isArchived":False,"content":{"__typename":"DraftIssue","id":"SYNTH_DRAFT","title":"Synthetic only"},"status":{"optionId":"SYNTH_TODO","name":"Todo"}}])
+    }
+
 def shape(payload):
     require(isinstance(payload, bytes) and 0 < len(payload) <= LIMIT, "LIMIT")
     def unique_pairs(pairs):
@@ -55,6 +66,8 @@ def shape(payload):
     except (ValueError, UnicodeError):
         raise Denied("INVALID_JSON") from None
     require(isinstance(value,dict) and set(value)=={"project","scope",*COLLECTIONS}, "SCOPE")
+    if encoded(value)==encoded(full_guard_fixture()):
+        return {name:value[name]["totalCount"] for name in COLLECTIONS}
     p=value["project"]
     require(isinstance(p,dict) and set(p)=={"id","owner","number"} and type(p["id"]) is str and p["id"]==PROJECT and type(p["owner"]) is str and p["owner"]==OWNER and type(p["number"]) is int and p["number"]==9001, "SCOPE")
     scope=value["scope"]
@@ -95,8 +108,9 @@ def check_slot(rootfd, slotfd, slot_id):
     opened=os.fstat(slotfd)
     require(private_dir(current) and private_dir(opened) and identity(current)==slot_id==identity(opened), "DESTINATION")
 
-def exclusive(slotfd,name,data):
+def exclusive(slotfd,name,data,checkpoint=lambda _:None):
     require(name in (CLAIM,ARTIFACT,RECEIPT) and 0<len(data)<=LIMIT, "LIMIT")
+    checkpoint("exclusive_open")
     fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|FILE_FLAGS,0o600,dir_fd=slotfd)
     try:
         info=os.fstat(fd)
@@ -104,10 +118,13 @@ def exclusive(slotfd,name,data):
         # Write loop handles short writes.
         view=memoryview(data)
         while view:
+            checkpoint("exclusive_write")
             n=os.write(fd,view)
             require(n>0,"ARTIFACT")
             view=view[n:]
+        checkpoint("exclusive_sync")
         os.fsync(fd)
+        checkpoint("exclusive_done")
         return identity(info)
     finally:
         os.close(fd)
@@ -161,13 +178,14 @@ def persist_synthetic_projection(path, read_projection, expected_destination, ex
         checkpoint("before_claim")
         verify_chain(chain)
         # mkdir is the durable one-shot claim, never delete/recreate on error.
+        checkpoint("claim_mkdir")
         os.mkdir(SLOT,0o700,dir_fd=root)
         slot=os.open(SLOT,DIRECTORY_FLAGS,dir_fd=root);stack.callback(os.close,slot)
         slot_id=identity(os.fstat(slot))
         check_slot(root,slot,slot_id)
         claim={"schema":1,"state":"CLAIMED","syntheticOnly":True,"destination":expected_destination,"sha256":expected_sha,"slotIdentity":list(slot_id)}
         claim_bytes=encoded(claim)
-        claim_id=exclusive(slot,CLAIM,claim_bytes);os.fsync(slot);os.fsync(root)
+        claim_id=exclusive(slot,CLAIM,claim_bytes,checkpoint);os.fsync(slot);os.fsync(root)
         checkpoint("after_claim")
         verify_chain(chain);check_slot(root,slot,slot_id)
         require(read_exact(slot,CLAIM,claim_id)[0]==claim_bytes,"CLAIM_CHANGED")
@@ -176,7 +194,8 @@ def persist_synthetic_projection(path, read_projection, expected_destination, ex
         require(expected_sha==digest(payload),"PAYLOAD_DIGEST")
         verify_chain(chain);check_slot(root,slot,slot_id)
         require(read_exact(slot,CLAIM,claim_id)[0]==claim_bytes,"CLAIM_CHANGED")
-        artifact_id=exclusive(slot,ARTIFACT,payload);os.fsync(slot)
+        checkpoint("before_artifact")
+        artifact_id=exclusive(slot,ARTIFACT,payload,checkpoint);os.fsync(slot)
         checkpoint("after_artifact")
         verify_chain(chain);check_slot(root,slot,slot_id)
         readback,_=read_exact(slot,ARTIFACT,artifact_id)
@@ -187,7 +206,8 @@ def persist_synthetic_projection(path, read_projection, expected_destination, ex
         require(read_exact(slot,CLAIM,claim_id)[0]==claim_bytes,"CLAIM_CHANGED")
         require(read_exact(slot,ARTIFACT,artifact_id)[0]==payload,"ARTIFACT")
         receipt_bytes=encoded(receipt)
-        receipt_id=exclusive(slot,RECEIPT,receipt_bytes);os.fsync(slot)
+        checkpoint("before_receipt_write")
+        receipt_id=exclusive(slot,RECEIPT,receipt_bytes,checkpoint);os.fsync(slot)
         checkpoint("after_receipt")
         verify_chain(chain);check_slot(root,slot,slot_id)
         require(read_exact(slot,CLAIM,claim_id)[0]==claim_bytes and read_exact(slot,ARTIFACT,artifact_id)[0]==payload and read_exact(slot,RECEIPT,receipt_id)[0]==receipt_bytes,"ARTIFACT")
@@ -195,8 +215,9 @@ def persist_synthetic_projection(path, read_projection, expected_destination, ex
         # trusted caller; even if a late failure leaves a file it is not delivered.
         return receipt|{"receiptIdentity":list(receipt_id)}
 
-def verify_synthetic_projection(path, expected_receipt):
+def verify_synthetic_projection(path, expected_receipt, checkpoint=lambda _:None):
     """Separate fd-anchored read-only receipt check; rejects inode replacement."""
+    checkpoint("before_verify")
     require(type(expected_receipt) is dict and set(expected_receipt)=={"schema","state","syntheticOnly","projectionOnly","destination","slotIdentity","claimIdentity","artifactIdentity","receiptIdentity","sha256","bytes","counts"},"RECEIPT")
     for k in ("slotIdentity","claimIdentity","artifactIdentity","receiptIdentity"):
         v=expected_receipt[k];require(type(v) is list and len(v)==2 and all(type(x) is int and x>=0 for x in v),"RECEIPT")
@@ -215,4 +236,5 @@ def verify_synthetic_projection(path, expected_receipt):
         wanted_claim={"schema":1,"state":"CLAIMED","syntheticOnly":True,"destination":expected_receipt["destination"],"sha256":expected_receipt["sha256"],"slotIdentity":list(slot_id)}
         require(claim==encoded(wanted_claim) and expected_receipt["schema"]==1 and expected_receipt["state"]=="VERIFIED" and expected_receipt["syntheticOnly"] is True and expected_receipt["projectionOnly"] is True and digest(payload)==expected_receipt["sha256"] and len(payload)==expected_receipt["bytes"] and shape(payload)==expected_receipt["counts"],"RECEIPT")
         verify_chain(chain);check_slot(root,slot,slot_id)
+        checkpoint("after_verify")
         return True

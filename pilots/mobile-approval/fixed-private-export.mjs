@@ -1,7 +1,7 @@
 // Offline host-only export guard: never register as a connector tool.
 // This accepts a separately authenticated owner-only audience and one fixed
 // private disposable project. Calls the original read-only exportProject.
-import {exportProject,projectQuery,pageQuery} from '../../lib/tools-project-export.mjs';
+import {exportProject,projectQuery,pageQuery} from '../../lib/project-export-core.mjs';
 const keys=['fields','views','statusUpdates','items'];
 const own=(x,k)=>Object.hasOwn(x,k);
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
