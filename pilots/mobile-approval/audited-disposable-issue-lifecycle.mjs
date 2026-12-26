@@ -17,11 +17,40 @@ const uniq=x=>Array.isArray(x)&&x.every(v=>str(v?.id))&&new Set(x.map(v=>v.id)).
 const byId=x=>[...x].sort((a,b)=>a.id.localeCompare(b.id));
 const scopes=new WeakMap(),plans=new WeakMap(),nativeTransports=new WeakMap();
 const clock=now=>{const n=now();if(!Number.isSafeInteger(n)||n<0)reject('invalid trusted clock');return n;};
+// The issue-create scope, preparation, review, signature, claim and native
+// transport share one permanently latched clock. A wall-clock rollback cannot
+// restore an old approval even if the wall clock later catches up.
+function anchoredIssueClock(sourceNow,monotonicNow,start){
+ let wall=start,mono=clock(monotonicNow),anchorWall=start,anchorMono=mono,failed=false;
+ return ()=>{
+  if(failed)reject('issue-create trusted clock invalidated');
+  try{
+   const nextWall=clock(sourceNow),nextMono=clock(monotonicNow);
+   if(nextWall<wall||nextMono<mono)reject('issue-create clock rollback');
+   const elapsed=nextMono-anchorMono,projected=anchorWall+elapsed;
+   if(!Number.isSafeInteger(projected))reject('issue-create clock overflow');
+   wall=nextWall;mono=nextMono;
+   // A stalled or slowly advancing wall clock cannot extend the elapsed budget.
+   if(nextWall>projected){anchorWall=nextWall;anchorMono=nextMono;return nextWall;}
+   return projected;
+  }catch(error){failed=true;throw error;}
+ };
+}
 export const CREATE_ISSUE_MUTATION='mutation ExactCreateDisposableIssue($repository:ID!,$title:String!,$body:String!){createIssue(input:{repositoryId:$repository,title:$title,body:$body}){issue{id number title body url state stateReason closedAt repository{id}}}}';
 export const CLOSE_ISSUE_MUTATION='mutation ExactCloseDisposableIssue($issue:ID!){closeIssue(input:{issueId:$issue,stateReason:COMPLETED}){issue{id number title body url state stateReason closedAt repository{id}}}}';
 export const lifecycleSnapshotDigest=x=>hash(x);
 export const isAuditedDisposableLifecyclePlan=p=>plans.has(p);
 export const isAuditedDisposableLifecycleBinding=(p,w,j)=>plans.get(p)?.writer===w&&plans.get(p)?.journal===j&&plans.has(p);
+// Only a genuine create plan can expose its own measured preparation budget.
+export function auditedIssueCreationTiming(plan,writer,journal){
+ const record=plans.get(plan);
+ if(!isAuditedDisposableLifecycleBinding(plan,writer,journal)||plan.operation!=='gh_issue_create'||!record.timing)reject('exact measured issue-create authority required');
+ return record.timing;
+}
+export function isAuditedIssueCreationClock(plan,now,ttlMs){
+ const timing=plans.get(plan)?.timing;
+ return plan?.operation==='gh_issue_create'&&!!timing&&timing.now===now&&timing.approvalTtlMs===ttlMs;
+}
 const ops=['gh_issue_create','gh_issue_close'];
 function scopeShape(s){
  const x=structuredClone(s??{}),create=x.operation===ops[0],close=x.operation===ops[1];
@@ -31,12 +60,13 @@ function scopeShape(s){
  if(close&&(!id(x.issueId,'I')||x.controlIds.includes(x.issueId)||!id(x.projectItemId,'PVTI')||x.controlItemIds.includes(x.projectItemId)||!Number.isSafeInteger(x.issueNumber)||x.issueNumber<1||!sha(x.createIntentKey)||!sha(x.membershipIntentKey)||x.createIntentKey===x.membershipIntentKey))reject('close requires separate disposable issue and membership receipts');
  return x;
 }
-export async function mintDisposableLifecycleScope({fixedScope,verifyScope,now=Date.now}={}){
- const fixed=scopeShape(fixedScope);if(typeof verifyScope!=='function'||typeof now!=='function')reject('trusted independent audit required');
+export async function mintDisposableLifecycleScope({fixedScope,verifyScope,now=Date.now,monotonicNow=()=>Math.floor(performance.now())}={}){
+ const fixed=scopeShape(fixedScope);if(typeof verifyScope!=='function'||typeof now!=='function'||typeof monotonicNow!=='function')reject('trusted independent audit required');
  const fingerprint=hash(['disposable-issue-lifecycle-v1',fixed]);
- const p=await verifyScope(structuredClone(fixed),fingerprint),t=clock(now);
+ const scopeClock=fixed.operation==='gh_issue_create'?anchoredIssueClock(now,monotonicNow,clock(now)):now;
+ const p=await verifyScope(structuredClone(fixed),fingerprint),t=clock(scopeClock);
  if(p?.verified!==true||p.qualificationOnly!==true||p.productionExcluded!==true||!eq(p.scope,fixed)||p.scopeFingerprint!==fingerprint||!sha(p.auditId)||!Number.isSafeInteger(p.expiresAt)||p.expiresAt-t<300000||p.expiresAt-t>1200000)reject('fresh bounded audit required');
- const cap=Object.freeze({kind:'disposable-lifecycle-scope-v1'});scopes.set(cap,{fixed,fingerprint,auditId:p.auditId,expiresAt:p.expiresAt,now});return cap;
+ const cap=Object.freeze({kind:'disposable-lifecycle-scope-v1'});scopes.set(cap,{fixed,fingerprint,auditId:p.auditId,expiresAt:p.expiresAt,sourceNow:now,now:scopeClock});return cap;
 }
 // Fixed native transport factory. NativeBackend is an already-authenticated
 // host-owned GhCliBackend/GitHubApiBackend, not selected by review arguments.
@@ -83,7 +113,19 @@ export async function prepareDisposableLifecyclePlan({trustedScope,target,readSt
   live();return {...s,repositoryRecords:records,issueFacts:facts};
  }
  async function readTwice(){const x=await collect(),y=await collect();if(!eq(x,y))reject('independent complete inventories disagree');return y;}
- const base=await readTwice();if(hash(base)!==t.baselineDigest)reject('exact pinned baseline changed');
+ const baselineStart=clock(now),base=await readTwice(),baselineEnd=clock(now);
+ if(hash(base)!==t.baselineDigest)reject('exact pinned baseline changed');
+ let timing;
+ if(create){
+  const firstDuration=baselineEnd-baselineStart,repeatStart=clock(now),repeat=await readTwice(),repeatEnd=clock(now);
+  const secondDuration=repeatEnd-repeatStart;
+  if(firstDuration<0||repeatStart<baselineEnd||secondDuration<0||!eq(repeat,base))reject('independent preparation measurements invalid');
+  const worst=Math.max(firstDuration,secondDuration),decisionBudgetMs=3*worst+30000,prepareBudgetMs=Math.ceil(1.5*worst)+15000;
+  if(!Number.isSafeInteger(decisionBudgetMs)||decisionBudgetMs>180000||!Number.isSafeInteger(prepareBudgetMs))reject('measured issue-create approval budget exceeds fixed decision window');
+  const prepareBefore=scope.expiresAt-300000-prepareBudgetMs;
+  if(prepareBefore<=repeatEnd)reject('insufficient audited preparation window');
+  timing=Object.freeze({auditExpiresAt:scope.expiresAt,prepareBefore,prepareBudgetMs,decisionBudgetMs,approvalTtlMs:180000,sourceNow:scope.sourceNow,now});
+ }
  const record=x=>x.repositoryRecords.find(r=>r.id===t.issueId),item=x=>x.items.find(i=>i.id===t.projectItemId),fact=x=>x.issueFacts.find(f=>f.id===t.issueId);
  const openClean=(r,f)=>r?.state==='OPEN'&&r.title===t.title&&r.body===t.body&&r.milestone===null&&eq(r.labels,[])&&eq(r.assignees,[])&&f?.state==='OPEN'&&f.stateReason===null&&f.closedAt===null&&f.relationshipsEmpty===true;
  const status=(x,name,option)=>x?.projectFieldValues?.[t.statusFieldId]?.name===name&&x.projectFieldValues[t.statusFieldId].optionId===option;
@@ -113,5 +155,5 @@ export async function prepareDisposableLifecyclePlan({trustedScope,target,readSt
   for(const ms of [0,1000,2500,5000]){if(ms)await delay(ms);try{const s=await read(),ack={ok:true,issueId:v.id,number:v.number,url:v.url,closedAt:v.closedAt};if(plan.verifyAcknowledgement(ack,s))return ack;}catch{}}
   return {ok:false};
  };
- plans.set(plan,{writer,journal});return Object.freeze({plan,writer,journal});
+ plans.set(plan,{writer,journal,timing});return Object.freeze({plan,writer,journal});
 }

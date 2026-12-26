@@ -22,8 +22,8 @@ const item=(id,content)=>({id,archived:false,content:structuredClone(content),pr
 const placement=i=>({projectId,itemId:i,archived:false});
 const fact=(r,place=null)=>({id:r.id,complete:true,state:'OPEN',stateReason:null,closedAt:null,relationshipsEmpty:true,placements:place?[placement(place)]:[]});
 const date='2030-01-01T00:00:00Z',start=Date.parse(date),closeAt='2030-01-01T00:01:00Z';
-async function fixture(tt,{kind='create',failure='none',transport='direct'}={}){
- let time=start,writes=0,claimed=false,converge=false;const state={complete:true,workflowScopeVerified:true,project:{id:projectId,owner,number:9002,visibility:'PRIVATE',closed:false},repository:{id:repositoryId,owner,name:repo,visibility:'PRIVATE',archived:false,hasIssuesEnabled:true},repositoryRecords:structuredClone(controls),items:[item('PVTI_A',controls[0]),item('PVTI_C',controls[2])],fields:[{id:fieldId,name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,options:[{id:'todo',name:'Todo',color:'GRAY'},{id:'done',name:'Done',color:'GREEN'}]},{id:dateField,name:'Implemented',dataType:'DATE',isIssueField:false}],views:[{id:'PVTV_A'}],workflows:[{id:'PWF_A'},{id:'PWF_C'}],issueFacts:[fact(controls[0],'PVTI_A'),fact(controls[1]),fact(controls[2],'PVTI_C')],labelCatalog:[{id:'LA_EXISTING',name:'Existing'}],statusUpdates:[]};
+async function fixture(tt,{kind='create',failure='none',transport='direct',readDelay=0}={}){
+ let time=start,mono=0,writes=0,claimed=false,converge=false;const state={complete:true,workflowScopeVerified:true,project:{id:projectId,owner,number:9002,visibility:'PRIVATE',closed:false},repository:{id:repositoryId,owner,name:repo,visibility:'PRIVATE',archived:false,hasIssuesEnabled:true},repositoryRecords:structuredClone(controls),items:[item('PVTI_A',controls[0]),item('PVTI_C',controls[2])],fields:[{id:fieldId,name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,options:[{id:'todo',name:'Todo',color:'GRAY'},{id:'done',name:'Done',color:'GREEN'}]},{id:dateField,name:'Implemented',dataType:'DATE',isIssueField:false}],views:[{id:'PVTV_A'}],workflows:[{id:'PWF_A'},{id:'PWF_C'}],issueFacts:[fact(controls[0],'PVTI_A'),fact(controls[1]),fact(controls[2],'PVTI_C')],labelCatalog:[{id:'LA_EXISTING',name:'Existing'}],statusUpdates:[]};
  if(kind==='close'){state.repositoryRecords.push(structuredClone(fresh));state.items.push(item('PVTI_D',fresh));state.issueFacts.push(fact(fresh,'PVTI_D'));}
  const target={operation:kind==='create'?'gh_issue_create':'gh_issue_close',owner,repo,projectId,number:9002,repositoryId,title,body,controlIds:controls.map(x=>x.id),controlItemIds:['PVTI_A','PVTI_C'],baselineDigest:lifecycleSnapshotDigest(state),statusFieldId:fieldId,todoOptionId:'todo',doneOptionId:'done',...(kind==='close'?{issueId:fresh.id,issueNumber:fresh.number,projectItemId:'PVTI_D',createIntentKey:'a'.repeat(64),membershipIntentKey:'b'.repeat(64)}:{})};
  const now=()=>time,verifyScope=async(scope,scopeFingerprint)=>({verified:true,qualificationOnly:true,productionExcluded:true,scope,scopeFingerprint,auditId:'c'.repeat(64),expiresAt:start+600000});
@@ -31,20 +31,20 @@ async function fixture(tt,{kind='create',failure='none',transport='direct'}={}){
  const verifyPrerequisites=async()=>({...target,createVerified:failure!=='missing create receipt',membershipVerified:failure!=='missing membership receipt'});
  const dir=mkdtempSync(join(tmpdir(),'lifecycle-offline-')),durable=openCanaryJournal(dir);tt.after(()=>{durable.close();rmSync(dir,{recursive:true,force:true});});
  if(kind==='close'&&failure!=='missing durable receipt'){for(const key of [target.createIntentKey,target.membershipIntentKey]){await durable.claim(key);await durable.finish(key,'verified');}}
- const journal={state:k=>durable.state(k),claim:async k=>{const r=await durable.claim(k);claimed=r;if(failure==='expiry claim')time=start+180001;return r},finish:(k,s)=>durable.finish(k,s)};
+ const journal={state:k=>durable.state(k),claim:async k=>{const r=await durable.claim(k);claimed=r;if(failure==='expiry claim')time=start+180001;if(failure==='rollback claim')time=start-1;return r},finish:(k,s)=>durable.finish(k,s)};
  const syntheticNative=(q,flags)=>{writes++;
   if(kind==='create'){assert.equal(q,CREATE_ISSUE_MUTATION);assert.deepEqual(flags,['-f','repository='+repositoryId,'-f','title='+title,'-f','body='+body]);state.repositoryRecords.push(structuredClone(fresh));state.issueFacts.push(fact(fresh));if(failure==='auto membership'){state.items.push(item('PVTI_D',fresh));state.issueFacts.at(-1).placements=[placement('PVTI_D')];}}
   else{if(failure!=='future close')time=Date.parse(closeAt);assert.equal(q,CLOSE_ISSUE_MUTATION);assert.deepEqual(flags,['-f','issue='+fresh.id]);state.repositoryRecords.at(-1).state='CLOSED';state.items.at(-1).content.state='CLOSED';Object.assign(state.issueFacts.at(-1),{state:'CLOSED',stateReason:'COMPLETED',closedAt:closeAt});if(failure==='convergence')converge=true;else if(failure!=='workflow missing')state.items.at(-1).projectFieldValues[fieldId]=status('Done','done','GREEN');if(failure==='date collateral')state.items.at(-1).projectFieldValues[dateField]={type:'ProjectV2ItemFieldDateValue',date:'2030-01-01'};}
   if(failure==='control collateral')state.repositoryRecords[0].title='Unexpected';if(failure==='lost')throw Error('no acknowledgement');
   return {data:{[kind==='create'?'createIssue':'closeIssue']:{issue:{id:failure==='wrong ack'?'I_OTHER':fresh.id,number:fresh.number,title,body,url:fresh.url,state:kind==='create'?'OPEN':'CLOSED',stateReason:kind==='create'?null:'COMPLETED',closedAt:kind==='create'?null:closeAt,repository:{id:repositoryId}}}}};
  };
- const trustedScope=await mintDisposableLifecycleScope({fixedScope:target,verifyScope,now});
+ const trustedScope=await mintDisposableLifecycleScope({fixedScope:target,verifyScope,now,monotonicNow:()=>mono});
  const native=transport==='api'?new GitHubApiBackend({token:'SYNTHETIC_OFFLINE',request({body}){return syntheticNative(body.query,Object.entries(body.variables).flatMap(([k,v])=>['-f',k+'='+v]))}}):transport==='cli'?new GhCliBackend({spawn(cmd,argv){assert.equal(cmd,'gh');return{status:0,stdout:JSON.stringify(syntheticNative(argv[3].slice(6),argv.slice(4))),stderr:''}}}):{gql:(q,...flags)=>syntheticNative(q,flags)};
  const backend=createDisposableLifecycleNativeTransport({trustedScope,nativeBackend:native,journal});
- const readState=async()=>{if(claimed&&failure==='expiry read')time=start+180001;return structuredClone(state)};
+ const readState=async()=>{time+=readDelay;mono+=readDelay;if(claimed&&failure==='expiry read')time=start+180001;if(claimed&&failure==='rollback read')time=start-1;return structuredClone(state)};
  const config={trustedScope,target,readState,verifyAudit,verifyPrerequisites,backend,journal,delay:async()=>{if(converge){state.items.at(-1).projectFieldValues[fieldId]=status('Done','done','GREEN');converge=false;}}};
  const make=()=>prepareDisposableLifecyclePlan(config);
- return {state,target,config,make,journal,now,writes:()=>writes,advance:ms=>{time+=ms}};
+ return {state,target,config,make,journal,now,writes:()=>writes,advance:ms=>{time+=ms;if(ms>0)mono+=ms;},advanceMonotonic:ms=>{mono+=ms;},setReadDelay:ms=>{readDelay=ms}};
 }
 async function run(f){const {plan,writer}=await f.make();const args=plan.validate(plan.operation,plan.operation==='gh_issue_create'?{owner,repo,title,body}:{owner,repo,number:fresh.number,reason:'completed',confirm:true});const d=mintApprovalDeadline(start+180000,f.now);await assert.rejects(writer(plan.operation,args,d),/claim/);await f.journal.claim(plan.intentKey);let ack;try{ack=await writer(plan.operation,args,d)}catch{}let verified=false;try{verified=plan.verifyAcknowledgement(ack,await plan.read())}catch{}await f.journal.finish(plan.intentKey,verified?'verified':'uncertain');return {plan,writer,args,d,verified};}
 for(const kind of ['create','close'])test('exact '+kind+' with native GraphQL fixture, durable claim, immutable controls and replay refusal',async tt=>{const f=await fixture(tt,{kind}),before=structuredClone(f.state),x=await run(f);assert.equal(x.verified,true);assert.equal(await f.journal.state(x.plan.intentKey),'verified');assert.ok(isAuditedDisposableLifecycleBinding(x.plan,x.writer,f.journal));assert.equal(f.writes(),1);assert.deepEqual(f.state.repositoryRecords.slice(0,3),before.repositoryRecords.slice(0,3));assert.deepEqual(f.state.items.slice(0,2),before.items.slice(0,2));assert.equal(f.state.issueFacts[1].placements.length,0);if(kind==='close')assert.equal(f.state.items.at(-1).projectFieldValues[dateField],undefined);await assert.rejects(x.writer(x.plan.operation,x.args,x.d));assert.equal(f.writes(),1);});
@@ -61,14 +61,14 @@ async function signedRoute(tt,options={}){
  const f=await fixture(tt,options),r=await f.make(),key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),credentialId=randomBytes(16).toString('base64url'),publicKey=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));let counter=0;
  const progress=createExactReviewProgress({now:f.now});
  const config={...r,origin,rpID,...ctx,authenticateCaller:async s=>s===ownerAuthority?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,getCredential:async c=>c.principal===ctx.principal&&c.audience===ctx.audience?{id:credentialId,publicKey,counter,transports:[]}:null,commitCounter:async(c,id,old,next)=>{if(c.principal!==ctx.principal||c.audience!==ctx.audience||id!==credentialId||counter!==old||next!==old+1)return false;counter=next;return true;},generateAuthenticationOptions,verifyAuthenticationResponse,now:f.now,ttlMs:180000,reviewProgress:progress};
- const entry=createExclusiveDisposableLifecycleOwnerEntry(config),args=entry.validate(entry.operation,entry.operation==='gh_issue_create'?{owner,repo,title,body}:{owner,repo,number:fresh.number,reason:'completed',confirm:true});
+ let entry=createExclusiveDisposableLifecycleOwnerEntry(config);const args=entry.validate(entry.operation,entry.operation==='gh_issue_create'?{owner,repo,title,body}:{owner,repo,number:fresh.number,reason:'completed',confirm:true});
  const qkey='d'.repeat(64),quarantine={state:async()=>await f.journal.state(qkey)!==null,mark:async()=>{if(await f.journal.state(qkey)===null)await f.journal.claim(qkey)}};
- const makeRegistry=()=>createFixedOwnerPlanRegistry({plans:[{entry:createExclusiveDisposableLifecycleOwnerEntry(config),expectedArguments:args}],origin,now:f.now,proposalQuarantine:quarantine});let registry=makeRegistry();
+ const makeRegistry=()=>createFixedOwnerPlanRegistry({plans:[{entry,expectedArguments:args}],origin,now:f.now,proposalQuarantine:quarantine});let registry=makeRegistry();
  const authenticated=new WeakSet();let diagnostic='NOT_STARTED';
  const handler=()=>createOperatorReviewHandler({origin,workflow:registry,reviewProgress:progress,authenticateOperator:async req=>authenticated.has(req)?ctx:null,onDiagnostic:x=>{diagnostic=x;}});
  async function call(path,payload,auth=true,extra={}){const req=Readable.from(payload===undefined?[]:[Buffer.from(JSON.stringify(payload))]);Object.assign(req,{url:path,method:payload===undefined?'GET':'POST',headers:{host:rpID,origin,'content-type':'application/json',...extra}});if(auth)authenticated.add(req);const headers={},res={setHeader(k,v){headers[k]=v;},end(v){this.body=v;}};await handler()(req,res);let data;try{data=JSON.parse(res.body)}catch{data=res.body}return{code:res.statusCode,headers,data};}
  function assertion(v,{challenge=v.options.challenge,usedOrigin=origin,userVerified=true}={}){const h=b=>createHash('sha256').update(b).digest(),data=Buffer.from(JSON.stringify({type:'webauthn.get',challenge,origin:usedOrigin,crossOrigin:false})),c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([h(rpID),Buffer.from([userVerified?5:1]),c]);return{id:credentialId,rawId:credentialId,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:data.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,h(data)]),key.privateKey).toString('base64url')}};}
- return {...f,r,entry,args,config,call,assertion,progress,get counter(){return counter},get diagnostic(){return diagnostic},request:(a=args,s=ownerAuthority,n=entry.operation)=>registry.request(s,n,a),restart:()=>{registry=makeRegistry()},quarantined:()=>registry.isQuarantined()};
+ return {...f,r,get entry(){return entry},args,config,call,assertion,progress,get counter(){return counter},get diagnostic(){return diagnostic},request:(a=args,s=ownerAuthority,n=entry.operation)=>registry.request(s,n,a),restart:()=>{entry=createExclusiveDisposableLifecycleOwnerEntry(config);registry=makeRegistry()},quarantined:()=>registry.isQuarantined()};
 }
 for(const kind of ['create','close'])for(const transport of ['api','cli'])test('actual signed '+kind+' via '+transport+' native callback and isolated owner review',async tt=>{
  const f=await signedRoute(tt,{kind,transport}),op=f.entry.operation;assert.throws(()=>createExclusiveDisposableLifecycleOwnerEntry({...f.config,plan:{...f.r.plan}}),/binding/);assert.throws(()=>createExclusiveDisposableLifecycleOwnerEntry({...f.config,writer:async()=>({ok:true})}),/binding/);assert.throws(()=>createExclusiveDisposableLifecycleOwnerEntry({...f.config,enableIsolatedDateField:true}),/capability/);
@@ -94,3 +94,91 @@ test('native transport brand cannot be copied, substituted, reused with another 
 });
 
 test('fixture scope mint explicitly excludes production',async tt=>{const f=await fixture(tt);for(const productionExcluded of [false,undefined])await assert.rejects(mintDisposableLifecycleScope({fixedScope:f.target,now:f.now,verifyScope:async(scope,scopeFingerprint)=>({verified:true,qualificationOnly:true,productionExcluded,scope,scopeFingerprint,auditId:'a'.repeat(64),expiresAt:start+600000})}),/fresh bounded audit/);});
+
+test('actual audited issue creation preparation timing and status are host-owned and not approval',async tt=>{
+ const f=await signedRoute(tt,{transport:'api'}),status=f.entry.preparationStatus();
+ assert.equal(status.available,true);assert.equal(status.diagnostic,'NOT_STARTED');assert.equal(status.approvalTtlMs,180000);assert.equal(status.prepareBefore,status.auditExpiresAt-300000-status.prepareBudgetMs);assert.equal(f.writes(),0);
+ assert.throws(()=>createExclusiveDisposableLifecycleOwnerEntry({...f.config,ttlMs:180001}));
+ assert.throws(()=>createExclusiveDisposableLifecycleOwnerEntry({...f.config,now:()=>f.now()}));
+ const q=await f.request(),current=f.entry.preparationStatus();assert.equal(current.available,false);assert.equal(current.diagnostic,'REVIEW_PREPARED');assert.equal(current.pendingExpiresAt,q.expiresAt);assert.equal(f.writes(),0);
+ const path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).data.status,'executed');
+ assert.equal(f.entry.preparationStatus().available,false);assert.equal(f.entry.preparationStatus().diagnostic,'REVIEW_UNAVAILABLE');assert.equal(f.writes(),1);
+});
+test('closed preparation cutoff refuses without a proposal or intended mutation',async tt=>{
+ const f=await signedRoute(tt),s=f.entry.preparationStatus();f.advance(s.prepareBefore-f.now());
+ assert.equal(f.entry.preparationStatus().diagnostic,'PREPARE_WINDOW_CLOSED');assert.equal(f.entry.preparationStatus().available,false);
+ await assert.rejects(f.entry.bridge.request(ownerAuthority,f.entry.operation,f.args),/Preparation window closed/);
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+ f.advance(-1);assert.equal(f.entry.preparationStatus().available,false);
+});
+test('slow independent measurement refuses before constructing a plan; late prepare is not an approval and is quarantined',async tt=>{
+ const slow=await fixture(tt,{readDelay:26000});
+ await assert.rejects(slow.make(),/approval budget exceeds/);assert.equal(slow.writes(),0);
+ const late=await signedRoute(tt);
+ late.setReadDelay(160000);
+ await assert.rejects(late.request());assert.equal(late.entry.preparationStatus().diagnostic,'PREPARE_OUTCOME_UNCONFIRMED');
+ assert.equal(await late.quarantined(),true);assert.equal(late.writes(),0);assert.equal(await late.journal.state(late.r.plan.intentKey),null);
+});
+test('trusted clock rollback disables further preparation instead of extending the cutoff',async tt=>{
+ const f=await signedRoute(tt);assert.equal(f.entry.preparationStatus().available,true);f.advance(-1);
+ assert.equal(f.entry.preparationStatus().available,false);await assert.rejects(f.entry.bridge.request(ownerAuthority,f.entry.operation,f.args));assert.equal(f.writes(),0);
+});
+
+test('rollback before first preparation status permanently invalidates the measured scope',async tt=>{
+ const f=await signedRoute(tt);f.advance(-1);
+ assert.equal(f.entry.preparationStatus().available,false);f.advance(1);
+ assert.equal(f.entry.preparationStatus().available,false);
+ await assert.rejects(f.request());assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+test('rollback while pending invalidates review and signed decision even after wall-clock recovery',async tt=>{
+ const f=await signedRoute(tt,{transport:'api'}),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ assert.equal(f.entry.preparationStatus().diagnostic,'REVIEW_PREPARED');
+ f.advance(-1);assert.equal(f.entry.preparationStatus().available,false);
+ f.advance(1);assert.equal(f.entry.preparationStatus().available,false);
+ assert.equal((await f.call(path)).code,409);
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+test('monotonic elapsed time enforces original decision deadline even while wall time stalls',async tt=>{
+ const f=await signedRoute(tt),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ f.advanceMonotonic(180001);
+ assert.equal(f.entry.preparationStatus().diagnostic,'REVIEW_UNAVAILABLE');
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+
+test('expired pending review cannot be restored by wall-clock rollback',async tt=>{
+ const f=await signedRoute(tt),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ f.advance(180001);assert.equal(f.entry.preparationStatus().diagnostic,'REVIEW_UNAVAILABLE');
+ f.advance(-180001);assert.equal(f.entry.preparationStatus().available,false);
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+test('rollback during signed scope revalidation refuses before claim',async tt=>{
+ const f=await signedRoute(tt),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ f.setReadDelay(-1);
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);
+ assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+for(const failure of ['rollback claim','rollback read'])test('rollback during '+failure.slice(9)+' has zero writes and an uncertain durable claim with no retry',async tt=>{
+ const f=await signedRoute(tt,{failure,transport:'api'}),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ const result=await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)});
+ assert.ok(result.code===409||result.data.status==='uncertain');assert.equal(f.writes(),0);
+ assert.equal(await f.journal.state(f.r.plan.intentKey),'uncertain');assert.equal(await f.quarantined(),true);
+ await assert.rejects(f.request());assert.equal(f.writes(),0);
+});
+
+test('scope clock invalidation survives owner-entry recreation and direct gate rejects alternative clocks',async tt=>{
+ const f=await signedRoute(tt);assert.equal(f.entry.preparationStatus().available,true);f.advance(-1);
+ assert.equal(f.entry.preparationStatus().available,false);f.advance(1);f.restart();
+ assert.equal(f.entry.preparationStatus().available,false);
+ assert.throws(()=>createExactWriteGate({isolatedDisposableLifecyclePlan:f.r.plan,now:f.now,ttlMs:180000,resolveScope:async()=>({allowed:true,fingerprint:'synthetic'}),verifyDecision:async()=>true,invoke:async()=>{throw Error('must not invoke');}}),/approval clock/);
+ await assert.rejects(f.request());assert.equal(f.writes(),0);assert.equal(await f.journal.state(f.r.plan.intentKey),null);
+});
+
+test('scope verification itself is bounded by the anchored clock before its first await',async tt=>{
+ const f=await fixture(tt);const time=f.now();
+ await assert.rejects(mintDisposableLifecycleScope({fixedScope:f.target,now:f.now,monotonicNow:()=>0,verifyScope:async(scope,scopeFingerprint)=>{f.advance(-1);return{verified:true,qualificationOnly:true,productionExcluded:true,scope,scopeFingerprint,auditId:'a'.repeat(64),expiresAt:time+600000};}}),/rollback/);
+ assert.equal(f.writes(),0);
+});
