@@ -2,6 +2,7 @@
 // Only one previously blank Implemented/Completed date on one fixed Done item.
 import {createHash} from 'node:crypto';
 import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
+import {isQualificationDateGuard} from './qualified-date-value.mjs';
 const reject=m=>{throw Error('Exact DATE canary denied: '+m)};
 const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
 const eq=(a,b)=>canonical(a)===canonical(b),hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
@@ -120,23 +121,26 @@ export function createDateReadback({target,callRead,verifyIsolation,now=Date.now
 function withoutDateAndTargetTimestamp(state,t){
  return {...state,items:state.items.map(i=>i.id===t.itemId?{...erase(i,'updatedAt'),fields:i.fields.filter(f=>f.key!=='field:'+t.dateFieldId)}:i)};
 }
-export async function createAuditedDatePlan({target,callRead,verifyIsolation,backend,journal,now=Date.now,fieldPageSize}={}){
+export async function createAuditedDatePlan({target,callRead,verifyIsolation,backend,journal,now=Date.now,fieldPageSize,qualificationGuard}={}){
  const t=exactTarget(target);
+ if(qualificationGuard!==undefined&&(!isQualificationDateGuard(qualificationGuard,t)||typeof backend?.gqlWithApprovalDeadline!=='function'))reject('opaque qualification guard and native dispatch deadline required');
  if(typeof backend?.gql!=='function'||![journal?.state,journal?.claim,journal?.finish].every(f=>typeof f==='function'))reject('trusted native writer and durable journal required');
  const readState=createDateReadback({target:t,callRead,verifyIsolation,now,fieldPageSize});
  const base=await readState(),item=base.items.find(x=>x.id===t.itemId),old=fld(item.fields,t.dateFieldId);
  if(!blank(old))reject('DATE must be expected blank; no overwrite or clear permitted');
  const operation='gh_project_item_edit',args=Object.freeze({owner:t.owner,number:t.number,projectId:t.projectId,itemId:t.itemId,fieldId:t.dateFieldId,valueType:'date',value:t.date});
- const intentKey=hash(['exclusive-date-from-blank-v1',t.projectId,t.itemId,t.dateFieldId]),fingerprint=hash([t,base]);
+ const guardBefore=qualificationGuard?await qualificationGuard.read():null;if(qualificationGuard&&guardBefore.before!==true)reject('full qualification precondition changed');
+ const intentKey=hash(['exclusive-date-from-blank-v1',t.projectId,t.itemId,t.dateFieldId]),fingerprint=hash([t,base,...(qualificationGuard?[qualificationGuard.fingerprint]:[])]);
  if(await journal.state(intentKey)!==null)reject('DATE intent already claimed');
- const plan=Object.freeze({operation,intentKey,display:Object.freeze({operation,owner:t.owner,number:t.number,projectId:t.projectId,itemId:t.itemId,contentId:t.contentId,title:t.title,dateFieldId:t.dateFieldId,dateFieldName:t.dateFieldName,oldDate:null,newDate:t.date,statusFieldId:t.statusFieldId,status:'Done',controlItemId:t.controlItemId,controlDateFieldId:t.controlDateFieldId}),validate(n,a){if(n!==operation||!eq(args,a))reject('exact date action changed');return args;},
- async read(){const s=await readState(),row=s.items.find(x=>x.id===t.itemId),v=fld(row.fields,t.dateFieldId);const after=v?.__typename===dateType&&v.field.id===t.dateFieldId&&v.field.name===t.dateFieldName&&v.date===t.date&&eq(withoutDateAndTargetTimestamp(s,t),withoutDateAndTargetTimestamp(base,t));return {before:eq(base,s),after,fingerprint,auditExpiresAt:s.auditExpiresAt};}});
+ const plan=Object.freeze({operation,intentKey,...(qualificationGuard?{assertPreparationWindow:qualificationGuard.assertPreparationWindow}:{}),display:Object.freeze({operation,owner:t.owner,number:t.number,projectId:t.projectId,itemId:t.itemId,contentId:t.contentId,title:t.title,dateFieldId:t.dateFieldId,dateFieldName:t.dateFieldName,oldDate:null,newDate:t.date,statusFieldId:t.statusFieldId,status:'Done',controlItemId:t.controlItemId,controlDateFieldId:t.controlDateFieldId,...(qualificationGuard?{dateEvidence:qualificationGuard.evidence}:{})}),validate(n,a){if(n!==operation||!eq(args,a))reject('exact date action changed');return args;},
+ async read(){const s=await readState(),row=s.items.find(x=>x.id===t.itemId),v=fld(row.fields,t.dateFieldId);const after=v?.__typename===dateType&&v.field.id===t.dateFieldId&&v.field.name===t.dateFieldName&&v.date===t.date&&eq(withoutDateAndTargetTimestamp(s,t),withoutDateAndTargetTimestamp(base,t));const guard=qualificationGuard?await qualificationGuard.read():null;return {before:eq(base,s)&&(!guard||guard.before===true),after:after&&(!guard||guard.after===true),fingerprint,auditExpiresAt:guard?Math.min(s.auditExpiresAt,guard.auditExpiresAt):s.auditExpiresAt};}});
  let nativeStarted=false;
  const writeOnce=async(n,a,deadline)=>{
   plan.validate(n,a);if(await journal.state(intentKey)!=='claimed')reject('exact durable DATE intent claim required');
   const fresh=await plan.read();if(!fresh.before)reject('DATE precondition changed after claim');
-  if(now()>=fresh.auditExpiresAt)reject('DATE isolation audit expired before native call');assertApprovalDeadline(deadline);if(nativeStarted)reject('native DATE invocation already consumed');nativeStarted=true;
-  const r=await backend.gql(DATE_MUTATION,'-f','project='+t.projectId,'-f','item='+t.itemId,'-f','field='+t.dateFieldId,'-f','date='+t.date);
+  if(qualificationGuard&&await journal.state(intentKey)!=='claimed')reject('exact durable DATE intent claim unavailable');if(now()>=fresh.auditExpiresAt)reject('DATE isolation audit expired before native call');assertApprovalDeadline(deadline);if(nativeStarted)reject('native DATE invocation already consumed');nativeStarted=true;
+  const flags=['-f','project='+t.projectId,'-f','item='+t.itemId,'-f','field='+t.dateFieldId,'-f','date='+t.date];
+  const r=qualificationGuard?await backend.gqlWithApprovalDeadline(DATE_MUTATION,flags,deadline):await backend.gql(DATE_MUTATION,...flags);
   if(r?.errors?.length||r?.data?.updateProjectV2ItemFieldValue?.projectV2Item?.id!==t.itemId)reject('native DATE acknowledgement identity mismatch');
   return {ok:true,itemId:t.itemId};
  };
