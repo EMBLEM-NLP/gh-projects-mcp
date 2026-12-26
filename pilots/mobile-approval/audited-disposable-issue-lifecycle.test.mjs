@@ -22,7 +22,7 @@ const item=(id,content)=>({id,archived:false,content:structuredClone(content),pr
 const placement=i=>({projectId,itemId:i,archived:false});
 const fact=(r,place=null)=>({id:r.id,complete:true,state:'OPEN',stateReason:null,closedAt:null,relationshipsEmpty:true,placements:place?[placement(place)]:[]});
 const date='2030-01-01T00:00:00Z',start=Date.parse(date),closeAt='2030-01-01T00:01:00Z';
-async function fixture(tt,{kind='create',failure='none',transport='direct',readDelay=0}={}){
+async function fixture(tt,{kind='create',failure='none',transport='direct',readDelay=0,afterWriteReadback}={}){
  let time=start,mono=0,writes=0,claimed=false,converge=false;const state={complete:true,workflowScopeVerified:true,project:{id:projectId,owner,number:9002,visibility:'PRIVATE',closed:false},repository:{id:repositoryId,owner,name:repo,visibility:'PRIVATE',archived:false,hasIssuesEnabled:true},repositoryRecords:structuredClone(controls),items:[item('PVTI_A',controls[0]),item('PVTI_C',controls[2])],fields:[{id:fieldId,name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,options:[{id:'todo',name:'Todo',color:'GRAY'},{id:'done',name:'Done',color:'GREEN'}]},{id:dateField,name:'Implemented',dataType:'DATE',isIssueField:false}],views:[{id:'PVTV_A'}],workflows:[{id:'PWF_A'},{id:'PWF_C'}],issueFacts:[fact(controls[0],'PVTI_A'),fact(controls[1]),fact(controls[2],'PVTI_C')],labelCatalog:[{id:'LA_EXISTING',name:'Existing'}],statusUpdates:[]};
  if(kind==='close'){state.repositoryRecords.push(structuredClone(fresh));state.items.push(item('PVTI_D',fresh));state.issueFacts.push(fact(fresh,'PVTI_D'));}
  const target={operation:kind==='create'?'gh_issue_create':'gh_issue_close',owner,repo,projectId,number:9002,repositoryId,title,body,controlIds:controls.map(x=>x.id),controlItemIds:['PVTI_A','PVTI_C'],baselineDigest:lifecycleSnapshotDigest(state),statusFieldId:fieldId,todoOptionId:'todo',doneOptionId:'done',...(kind==='close'?{issueId:fresh.id,issueNumber:fresh.number,projectItemId:'PVTI_D',createIntentKey:'a'.repeat(64),membershipIntentKey:'b'.repeat(64)}:{})};
@@ -41,7 +41,7 @@ async function fixture(tt,{kind='create',failure='none',transport='direct',readD
  const trustedScope=await mintDisposableLifecycleScope({fixedScope:target,verifyScope,now,monotonicNow:()=>mono});
  const native=transport==='api'?new GitHubApiBackend({token:'SYNTHETIC_OFFLINE',request({body}){return syntheticNative(body.query,Object.entries(body.variables).flatMap(([k,v])=>['-f',k+'='+v]))}}):transport==='cli'?new GhCliBackend({spawn(cmd,argv){assert.equal(cmd,'gh');return{status:0,stdout:JSON.stringify(syntheticNative(argv[3].slice(6),argv.slice(4))),stderr:''}}}):{gql:(q,...flags)=>syntheticNative(q,flags)};
  const backend=createDisposableLifecycleNativeTransport({trustedScope,nativeBackend:native,journal});
- const readState=async()=>{time+=readDelay;mono+=readDelay;if(claimed&&failure==='expiry read')time=start+180001;if(claimed&&failure==='rollback read')time=start-1;return structuredClone(state)};
+ const readState=async()=>{if(writes&&afterWriteReadback)await afterWriteReadback();time+=readDelay;mono+=readDelay;if(claimed&&failure==='expiry read')time=start+180001;if(claimed&&failure==='rollback read')time=start-1;return structuredClone(state)};
  const config={trustedScope,target,readState,verifyAudit,verifyPrerequisites,backend,journal,delay:async()=>{if(converge){state.items.at(-1).projectFieldValues[fieldId]=status('Done','done','GREEN');converge=false;}}};
  const make=()=>prepareDisposableLifecyclePlan(config);
  return {state,target,config,make,journal,now,writes:()=>writes,advance:ms=>{time+=ms;if(ms>0)mono+=ms;},advanceMonotonic:ms=>{mono+=ms;},setReadDelay:ms=>{readDelay=ms}};
@@ -103,7 +103,7 @@ test('actual audited issue creation preparation timing and status are host-owned
  const q=await f.request(),current=f.entry.preparationStatus();assert.equal(current.available,false);assert.equal(current.diagnostic,'REVIEW_PREPARED');assert.equal(current.pendingExpiresAt,q.expiresAt);assert.equal(f.writes(),0);
  const path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
  assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).data.status,'executed');
- assert.equal(f.entry.preparationStatus().available,false);assert.equal(f.entry.preparationStatus().diagnostic,'REVIEW_UNAVAILABLE');assert.equal(f.writes(),1);
+ assert.equal(f.entry.preparationStatus().available,false);assert.equal(f.entry.preparationStatus().diagnostic,'DECISION_VERIFIED');assert.equal(f.writes(),1);const statusAfter=await f.entry.decisionStatus();assert.equal(statusAfter.intentState,'verified');assert.equal(statusAfter.pendingExpiresAt,null);
 });
 test('closed preparation cutoff refuses without a proposal or intended mutation',async tt=>{
  const f=await signedRoute(tt),s=f.entry.preparationStatus();f.advance(s.prepareBefore-f.now());
@@ -181,4 +181,34 @@ test('scope verification itself is bounded by the anchored clock before its firs
  const f=await fixture(tt);const time=f.now();
  await assert.rejects(mintDisposableLifecycleScope({fixedScope:f.target,now:f.now,monotonicNow:()=>0,verifyScope:async(scope,scopeFingerprint)=>{f.advance(-1);return{verified:true,qualificationOnly:true,productionExcluded:true,scope,scopeFingerprint,auditId:'a'.repeat(64),expiresAt:time+600000};}}),/rollback/);
  assert.equal(f.writes(),0);
+});
+
+test('valid signed issue decision, delayed readback and foreground status remain distinct from expired review',async tt=>{
+ let release,entered,observations=0;const hold=new Promise(r=>{release=r}),readback=new Promise(r=>{entered=r});tt.after(()=>release());
+ const f=await signedRoute(tt,{transport:'api',afterWriteReadback:async()=>{if(++observations>=3){entered();await hold}}}),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ const decision=f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)});
+ await readback;
+ assert.equal(f.writes(),1);assert.equal(await f.journal.state(f.r.plan.intentKey),'claimed');
+ assert.equal(f.entry.preparationStatus().diagnostic,'DECISION_IN_PROGRESS');assert.equal(f.entry.preparationStatus().pendingExpiresAt,null);
+ const mid=await f.entry.decisionStatus();assert.equal(mid.diagnostic,'DECISION_IN_PROGRESS_OR_UNCONFIRMED');assert.equal(mid.intentState,'claimed');assert.equal(mid.available,false);
+ assert.equal((await f.call(path+'/progress')).data.stage,'readback');
+ f.advance(180001);const elapsed=await f.entry.decisionStatus();assert.equal(elapsed.diagnostic,'DECISION_IN_PROGRESS_OR_UNCONFIRMED');assert.equal(elapsed.pendingExpiresAt,null);assert.equal(elapsed.available,false);
+ await assert.rejects(f.request());
+ release();assert.equal((await decision).data.status,'executed');
+ const end=await f.entry.decisionStatus();assert.equal(end.diagnostic,'DECISION_VERIFIED');assert.equal(end.intentState,'verified');assert.equal(end.available,false);assert.equal(end.pendingExpiresAt,null);
+ assert.equal((await f.call(path+'/progress')).data.stage,'verified');assert.equal(f.writes(),1);
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);assert.equal(f.writes(),1);
+ f.restart();const restart=await f.entry.decisionStatus();assert.equal(restart.diagnostic,'DECISION_VERIFIED');assert.equal(restart.available,false);await assert.rejects(f.request());assert.equal(f.writes(),1);
+});
+test('actually elapsed and never-claimed review reports expiry only after the exact intent journal proves null',async tt=>{
+ const f=await signedRoute(tt),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ f.advance(180001);const s=await f.entry.decisionStatus();assert.equal(s.diagnostic,'REVIEW_EXPIRED_UNCLAIMED');assert.equal(s.intentState,null);assert.equal(s.pendingExpiresAt,null);assert.equal(s.available,false);
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).code,409);assert.equal(await f.journal.state(f.r.plan.intentKey),null);assert.equal(f.writes(),0);await assert.rejects(f.request());
+});
+test('uncertain and denied decision never appear as expired nor enable another preparation',async tt=>{
+ const f=await signedRoute(tt,{transport:'api',failure:'lost'}),q=await f.request(),path='/api/operator/review/'+q.id,v=(await f.call(path)).data;
+ assert.equal((await f.call(path+'/decision',{decision:'approve',assertion:f.assertion(v)})).data.status,'uncertain');
+ f.advance(180001);const s=await f.entry.decisionStatus();assert.equal(s.diagnostic,'DECISION_OUTCOME_UNCONFIRMED');assert.equal(s.intentState,'uncertain');assert.equal(s.available,false);assert.equal(f.writes(),1);
+ const d=await signedRoute(tt),a=await d.request(),p='/api/operator/review/'+a.id;assert.equal((await d.call(p+'/decision',{decision:'deny'})).data.status,'denied');
+ d.advance(180001);const denied=await d.entry.decisionStatus();assert.equal(denied.diagnostic,'DECISION_DENIED');assert.equal(denied.intentState,null);assert.equal(denied.available,false);assert.equal(d.writes(),0);
 });
