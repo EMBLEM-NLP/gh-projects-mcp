@@ -18,7 +18,8 @@ function canon(x){if(x===null||typeof x==='string'||typeof x==='boolean'||Number
 const hash=x=>createHash('sha256').update(canon(x)).digest('hex'),eq=(a,b)=>canon(a)===canon(b),keys=(x,k)=>obj(x)&&eq(Object.keys(x).sort(),[...k].sort());
 const digest=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x),id=(x,p)=>typeof x==='string'&&new RegExp('^'+p+'_[A-Za-z0-9_-]+$').test(x),str=x=>typeof x==='string'&&x.length>0&&x.length<=512,login=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(x),time=x=>Number.isSafeInteger(x)&&x>=0;
 const names=['fields','views','items','repoRecords','workflows','statusUpdates','linkedRepositories','linkedTeams','directCollaborators','organizationMembers','outsideCollaborators','pendingInvitations','organizationTeams','independentControls'];
-export const nativeDescriptionDocuments=Object.freeze({read:'query ExactDescriptionRead($project:ID!){viewer{id login} node(id:$project){... on ProjectV2{id number title public closed shortDescription readme updatedAt owner{... on Organization{id login}}}}}',write:'mutation ExactDescription($project:ID!,$description:String!){updateProjectV2(input:{projectId:$project,shortDescription:$description}){projectV2{id shortDescription}}}'});
+import {nativeDescriptionDocuments} from './audited-project-description-native-documents.mjs';
+export {nativeDescriptionDocuments};
 export const descriptionInventoryDigest=hash;
 export const descriptionTargetPin=t=>hash([audience,t]);
 function anchored(wall,mono){let w,m,a,b,last,failure=false;try{w=wall();m=mono();ok(time(w)&&time(m));last=w;}catch(e){failure=true;throw e;}return()=>{try{ok(!failure);a=wall();b=mono();ok(time(a)&&time(b)&&a>=w&&b>=m);last=Math.max(a,last+(b-m));ok(time(last));w=a;m=b;return last;}catch(e){failure=true;throw e;}};}
