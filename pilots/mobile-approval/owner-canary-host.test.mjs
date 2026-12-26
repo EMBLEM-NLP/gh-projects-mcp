@@ -35,3 +35,34 @@ test('draft creation owner route permits only exact proposal, denial and one pas
  assert.equal((await call('operator',path+'/decision',{decision:'approve',assertion:signed(review)})).data.status,'executed');assert.equal(calls,1);assert.equal((await plan.read()).createdItemId,'PVTI_new');
  assert.equal((await submit()).code,409);assert.equal((await call('operator',path+'/decision',{decision:'approve',assertion:signed(review)})).code,409);assert.equal(calls,1);
 });
+
+test('expired first proposal yields zero claims; second signed proposal alone verified',async()=>{
+const {createDraftCreationPlan}=await import('./draft-creation-plan.mjs');
+const op='gh_project_item_create',target={owner:'fixture-org',number:22,projectId:'P',title:'New draft',body:'Exact body',status:'Todo'},args={owner:target.owner,number:22,title:target.title,body:target.body};
+let rows=[{id:'I',type:'DRAFT_ISSUE',archived:false,content:{id:'D',title:'Existing'},status:{name:'Todo',optionId:'B'}}],calls=0,counter=0,state=null,claims=0,now=Date.now();
+const callRead=async n=>{const data=n==='gh_project_snapshot'?{project:{id:'P',owner:target.owner,number:22,visibility:'PRIVATE',closed:false},fields:{nodes:[{id:'F'}],totalCount:1,truncated:false},views:{nodes:[{id:'V'}],totalCount:1,truncated:false},items:{nodes:rows,returnedCount:rows.length,githubConnectionTotalCount:rows.length,hasNextPage:false,nextCursor:null}}:rows.map(i=>({id:i.id,title:i.content.title,status:'Todo',content:{type:'DraftIssue',id:i.content.id,title:i.content.title,body:i.id==='I'?'Existing body':target.body}}));return{content:[{type:'text',text:JSON.stringify(data)}]};};
+const plan=await createDraftCreationPlan({target,callRead});
+const credentialStore={getCredential:async()=>({id,publicKey,counter}),storeCredential:async()=>false,commitCounter:async(c,k,old,next)=>{if(k!==id||counter!==old)return false;counter=next;return true;}};
+const journal={state:async()=>state,claim:async()=>{claims++;if(state!==null)return false;state='claimed';return true;},finish:async(k,v)=>{state=v;return true;}};
+const svc=createOwnerCanaryHost({origin,ownerLogin,principal:'fixture-private-connector',audience:'fixture-canary',connectorHost,connectorSecret:secret,grant,draftCreationPlan:plan,credentialStore,journal,now:()=>now,callRead,writeOnce:async(n,a)=>{assert.equal(n,op);assert.deepEqual(a,args);calls++;rows.push({id:'PVTI_new',type:'DRAFT_ISSUE',archived:false,content:{id:'NEW',title:target.title},status:{name:'Todo',optionId:'B'}});return{ok:true,createdItemId:'PVTI_new'};}});
+async function call(side,url,body,headers={}){const req=Readable.from(body===undefined?[]:[JSON.stringify(body)]);req.url=url;req.method=body===undefined?'GET':'POST';req.socket={remoteAddress:'127.0.0.1'};req.headers={host:side==='connector'?connectorHost:host,...(side==='connector'?{authorization:'Bearer '+secret}:{'tailscale-user-login':ownerLogin,origin}),'content-type':'application/json',...headers};const res={setHeader(){},end(b){this.body=b}};await svc[side](req,res);return{code:res.statusCode,data:JSON.parse(res.body)};}
+const submit=async()=> (await call('connector','/proposal',{name:op,arguments:args})).data;
+const status=async()=> (await call('operator','/api/canary/status')).data;
+const first=await submit(),firstPath='/api/operator/review/'+first.id,firstReview=(await call('operator',firstPath)).data;
+assert.equal(first.expiresAt-now,180000);assert.equal((await status()).pendingExpiresAt,first.expiresAt);assert.equal((await status()).pending,first.approvalUrl);
+assert.equal((await call('operator','/api/canary/status',undefined,{host:'fixture.example.ts.net:8445'})).code,403);
+assert.equal((await call('operator','/api/canary/status',undefined,{'tailscale-user-login':'other'})).code,403);
+now+=180001;
+assert.equal((await status()).pending,null);assert.equal((await status()).pendingExpiresAt,null);assert.equal((await call('operator',firstPath+'/decision',{decision:'approve',assertion:signed(firstReview)})).code,409);
+assert.equal(claims,0);assert.equal(calls,0);assert.equal(counter,0);assert.equal(state,null);assert.equal(rows.length,1);
+const second=await submit(),secondPath='/api/operator/review/'+second.id,secondReview=(await call('operator',secondPath)).data;
+assert.notEqual(first.id,second.id);assert.notEqual(firstReview.digest,secondReview.digest);assert.equal(second.expiresAt-now,180000);assert.equal((await status()).pending,second.approvalUrl);
+assert.equal((await call('connector',secondPath+'/decision',{decision:'approve',assertion:signed(secondReview)})).code,404);
+assert.equal((await call('operator',secondPath+'/decision',{decision:'approve',assertion:signed(secondReview)},{'tailscale-user-login':'other'})).code,403);
+assert.equal((await call('operator','/proposal',{name:op,arguments:args})).code,404);
+assert.equal(claims,0);
+assert.equal((await call('operator',secondPath+'/decision',{decision:'approve',assertion:signed(secondReview)})).data.status,'executed');
+assert.equal(claims,1);assert.equal(calls,1);assert.equal(counter,1);assert.equal(state,'verified');assert.equal(rows.length,2);assert.equal((await status()).pending,null);assert.equal((await status()).diagnostic,'DECISION_EXECUTED');
+assert.equal((await call('operator',secondPath+'/decision',{decision:'approve',assertion:signed(secondReview)})).code,409);assert.equal((await call('connector','/proposal',{name:op,arguments:args})).code,409);
+assert.equal(calls,1);assert.equal(claims,1);
+});

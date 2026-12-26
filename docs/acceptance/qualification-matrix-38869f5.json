@@ -1,0 +1,3548 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "sanitized-acceptance-matrix-not-authorization",
+  "asOf": "2026-12-26 UTC",
+  "sourceCommit": "38869f597fad3e506e102d99b06cddfccdfc5f6d",
+  "sourcePR": "https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/138",
+  "counts": {
+    "contract": 61,
+    "protectedReads": 21,
+    "liveExactOwnerOperations": 3,
+    "fixtureGatedNonLive": 5,
+    "writeOutsideGate": 31,
+    "privateExportLocked": 1,
+    "remainingWrites": 36,
+    "remainingNonReadRoutes": 37,
+    "destructiveContractTags": 11,
+    "confirmationRequiredContractTags": 12
+  },
+  "categoryCounts": {
+    "protected-read": 21,
+    "write-outside-exact-gate": 31,
+    "fixture-qualified-exact-plan": 5,
+    "private-export-locked": 1,
+    "exact-live-owner-canary": 3
+  },
+  "syntheticCI": {
+    "run": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725",
+    "job": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725/job/160320844985",
+    "receipt": {
+      "outcome": "passed",
+      "discovery": 61,
+      "readReceipts": 21,
+      "inertProposalReceipts": 7,
+      "blockedReceipts": 33,
+      "egressBlocked": true,
+      "quotaEnforced": true
+    }
+  },
+  "greenCI": [
+    "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362809",
+    "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362676",
+    "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362659"
+  ],
+  "evidenceLimitations": [
+    "false means not independently evidenced in this matrix, not proof of permanent impossibility",
+    "historical discovery/read reports do not establish current-head client acceptance",
+    "owner-local membership proof is not Dot/ChatGPT/Codex connector write acceptance",
+    "synthetic Code Mode receipt is not live mutation",
+    "all current production route permissions must be verified separately; no enablement is asserted",
+    "corrected local stdio stage proof has 61/21/0/40, 3 live native Project view metadata reads and 2 matching views, not active tunnel deployment"
+  ],
+  "isolation": {
+    "previousProductionScratch": "Organization GitHub App issue-event subscriptions and external polling incomplete; cannot generalize isolation.",
+    "dedicatedQualification": "Private separate qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token; verified scope sufficient for exact membership only. Conversion requires fresh event-specific evidence.",
+    "membershipReceiptSHA256": "4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838"
+  },
+  "tools": [
+    {
+      "name": "gh_auth_status",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_deployment_drift",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_issue_close",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_issue_create",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_issue_edit",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_issue_inspect",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_issue_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_label_ensure",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_pr_create",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_pr_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_pr_merge",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_preflight",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_access",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_collaborator_set",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_copy",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_create",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "policy-candidate-not-runtime-gate",
+      "liveOwnerCanary": null,
+      "remainingGate": "Policy normalization is not executable owner approval; exact operation-specific trusted scope, native receipt and readback missing from runtime gate.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_draft_convert",
+      "category": "fixture-qualified-exact-plan",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "offline-explicit-opt-in-only",
+      "liveOwnerCanary": null,
+      "remainingGate": "Exact destination and native draft replacement offline-only explicit trusted opt-in; fresh event-specific isolation/readback required. Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_draft_edit",
+      "category": "fixture-qualified-exact-plan",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "existing-routine-gate-fixture-only",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixed draft title edit, unchanged body/status/control; offline plan/bridge only. Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_edit",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "policy-candidate-not-runtime-gate",
+      "liveOwnerCanary": null,
+      "remainingGate": "Policy normalization is not executable owner approval; exact operation-specific trusted scope, native receipt and readback missing from runtime gate.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_export",
+      "category": "private-export-locked",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "ordinary-model-connector-locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Private owner-only export handler fixture passed; actual authenticated scoped read-only delivery/recipient/volume acceptance still required.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_field_create",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "policy-candidate-not-runtime-gate",
+      "liveOwnerCanary": null,
+      "remainingGate": "Policy normalization is not executable owner approval; exact operation-specific trusted scope, native receipt and readback missing from runtime gate.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_field_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_field_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_field_option_update",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_issue_field_set",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_issue_fields",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_add",
+      "category": "exact-live-owner-canary",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "narrow-owner-scope-only",
+      "liveOwnerCanary": {
+        "scope": "Only exact existing disposable issue membership in independently isolated private qualification scope",
+        "surface": "Owner-local private Safari, not Dot/ChatGPT/Codex connector",
+        "evidence": "Sanitized local acceptance record verified by SHA-256; first review expired zero claim, second approved, UI one Todo membership/control absent, journal verified=1"
+      },
+      "remainingGate": "Qualify additional scopes and each independent client; no general enablement.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": true,
+          "independentLocalProposalPathVerified": true,
+          "note": "Owner-local private Safari, not Dot/ChatGPT/Codex connector",
+          "liveMutationVerifiedViaIndependentLocalProposal": true
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_archive",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_create",
+      "category": "exact-live-owner-canary",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "narrow-owner-scope-only",
+      "liveOwnerCanary": {
+        "scope": "Only exact disposable native draft-issue creation with corrected receipt",
+        "surface": "Dot proposal + owner Safari",
+        "evidence": "Earlier live corrected receipt acceptance in conversation; prior uncertain intent preserved"
+      },
+      "remainingGate": "Qualify additional scopes and each independent client; no general enablement.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": true,
+          "liveWriteScope": "Only exact disposable native draft-issue creation with corrected receipt",
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": true,
+          "independentLocalProposalPathVerified": false,
+          "note": "Dot proposal + owner Safari",
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_edit",
+      "category": "exact-live-owner-canary",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "narrow-owner-scope-only",
+      "liveOwnerCanary": {
+        "scope": "Only exact disposable single-select status edit",
+        "surface": "Dot proposal + owner Safari",
+        "evidence": "PR #138 live status receipt and deployed replay/duplicate refusal"
+      },
+      "remainingGate": "Qualify additional scopes and each independent client; no general enablement.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": true,
+          "liveWriteScope": "Only exact disposable single-select status edit",
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": true,
+          "independentLocalProposalPathVerified": false,
+          "note": "Dot proposal + owner Safari",
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_move",
+      "category": "fixture-qualified-exact-plan",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "existing-routine-gate-fixture-only",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixed target and distinct anchor, native ordered full receipt and independent unchanged collateral; offline only (top move unqualified). Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_item_scope",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_iteration_configure",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_link",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "policy-candidate-not-runtime-gate",
+      "liveOwnerCanary": null,
+      "remainingGate": "Policy normalization is not executable owner approval; exact operation-specific trusted scope, native receipt and readback missing from runtime gate.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_mark_template",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_snapshot",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": true,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_unlink",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_view",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": true,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_view_create",
+      "category": "fixture-qualified-exact-plan",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "existing-routine-gate-fixture-only",
+      "liveOwnerCanary": null,
+      "remainingGate": "Ordinary saved view creation fixture; independent complete view metadata required; no prune or browser settings. Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_view_create_ordered",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_view_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_view_edit",
+      "category": "fixture-qualified-exact-plan",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "existing-routine-gate-fixture-only",
+      "liveOwnerCanary": null,
+      "remainingGate": "Exact title-only view rename owner host candidate, mutually exclusive configured mode; other view changes unqualified. Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "inert-proposal",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_views_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": true,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_workflow_autoadd_configure",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_workflow_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_workflow_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_project_workflow_view",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_resource_links",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_runtime_version",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": true,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_status_update_create",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_status_update_delete",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": true,
+        "confirmationRequired": true
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Destructive or permission/lifecycle change; individual exact scope/receipt, explicit authorization, isolation, rollback/recovery and client acceptance before any write.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_status_update_edit",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_status_update_list",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_subissue_link",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": true
+      },
+      "exactGate": "conditional-preview-apply-not-exact-dispatcher",
+      "liveOwnerCanary": null,
+      "remainingGate": "Preview is not approval; qualify exact issue pair apply route independently, no parent move.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_subissue_reprioritize",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_subissue_unlink",
+      "category": "write-outside-exact-gate",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "locked",
+      "liveOwnerCanary": null,
+      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "blocked",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": false,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    },
+    {
+      "name": "gh_tool_inventory",
+      "category": "protected-read",
+      "contractMetadata": {
+        "destructive": false,
+        "confirmationRequired": false
+      },
+      "exactGate": "protected-read-forwarding",
+      "liveOwnerCanary": null,
+      "remainingGate": "Independent actual read acceptance on each intended surface; do not extrapolate from discovery or fixtures.",
+      "surfaceProof": {
+        "codeModeCI": {
+          "discovered": true,
+          "syntheticReceipt": "read",
+          "liveMutationVerified": false
+        },
+        "dot": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "liveWriteScope": null,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "ownerLocalPrivate": {
+          "liveOwnerDecisionVerified": false,
+          "independentLocalProposalPathVerified": false,
+          "note": null,
+          "liveMutationVerifiedViaIndependentLocalProposal": false
+        },
+        "correctedLocalStdio": {
+          "discovered": true,
+          "liveReadVerified": false,
+          "localDiagnosticVerified": true,
+          "liveMutationVerified": false
+        },
+        "regularChatGPT": {
+          "priorDiscoveryReported": true,
+          "syntheticReadPreviouslyReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "localCodex": {
+          "priorDiscoveryReported": true,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "managedCodexCloud": {
+          "discoveryVerified": false,
+          "independentLiveWriteVerified": false,
+          "independentLiveReadAtCurrentHeadVerified": false
+        },
+        "sdkCliHttp": {
+          "operationSpecificFixtureEvidenceVaries": true,
+          "independentLiveWriteVerified": false
+        }
+      }
+    }
+  ]
+}

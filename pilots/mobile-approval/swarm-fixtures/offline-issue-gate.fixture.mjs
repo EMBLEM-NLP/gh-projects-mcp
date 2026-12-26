@@ -6,9 +6,10 @@ import {createHash, randomUUID} from 'node:crypto';
 import {existingRoutineWrites, prepareProjectOperation} from '../../../lib/project-operation-policy.mjs';
 // Conversion remains locked by default. A trusted fixture host may opt in to
 // one exact, independently read-back-qualified draft conversion plan.
-const offlineCandidates=new Set(['gh_project_draft_convert','gh_issue_edit']);
+const offlineCandidates=new Set(['gh_project_draft_convert','gh_issue_edit','gh_label_ensure']);
 // Test-tree only: issue edits remain outside the production policy.
 import {prepareOfflineTitleBodyIssueEdit} from './issue-title-body-native.fixture.mjs';
+import {prepareOfflineLabelEnsure} from './label-native.fixture.mjs';
 const denied = reason => { throw new Error('Exact write denied: '+reason); };
 function canonical(v) {
   if(v===null || typeof v==='boolean' || typeof v==='string' || (typeof v==='number'&&Number.isFinite(v))) return JSON.stringify(v);
@@ -23,7 +24,7 @@ function exact(context,name,args,allowed){
   if(!nonempty(context?.principal)||!nonempty(context?.audience)) denied('unverified caller context');
   if(!allowed.has(name)) denied('operation locked');
   canonical(args); // reject non-JSON data before normalization
-  const proposal=name==='gh_issue_edit'?prepareOfflineTitleBodyIssueEdit(name,args):prepareProjectOperation(name,args);
+  const proposal=name==='gh_issue_edit'?prepareOfflineTitleBodyIssueEdit(name,args):name==='gh_label_ensure'?prepareOfflineLabelEnsure(name,args):prepareProjectOperation(name,args);
   if(proposal.mode!=='approval-required') denied('not an eligible write');
   return {principal:context.principal,audience:context.audience,name:proposal.name,arguments:proposal.arguments};
 }

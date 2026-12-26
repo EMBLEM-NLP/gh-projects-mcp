@@ -1,0 +1,118 @@
+# GitHub Projects exact-action live qualification matrix
+
+**Status:** verified coverage at [commit 38869f5](https://github.com/EMBLEM-NLP/gh-projects-mcp/commit/38869f597fad3e506e102d99b06cddfccdfc5f6d), [draft pull request #138 — Candidate: fail-closed exact-action write approval gate](https://github.com/EMBLEM-NLP/gh-projects-mcp/pull/138). As of December 26, 2026 (UTC). This is an evidence register, not a deployment or authorization record. No credentials, private links, node IDs, approval tokens, or journal keys are included.
+
+## Coverage
+
+| Classification | Count | Evidence / remaining gate |
+|---|---:|---|
+| Protected read routes | 21 | Synthetic 21/21. Corrected local standard-input/output reader separately verified three actual native metadata reads and both complete canary views. No blanket 21/21 live per-client claim. |
+| Narrow live owner operation canaries | 3 | Exact status, exact draft creation, exact membership addition. Only the first two used Dot connector proposals. Membership used owner-local private Safari only. |
+| Additional exact-gate fixture operations | 5 | Draft title, anchored item move, view creation, title-only view edit, and offline-only draft conversion. No live acceptance. |
+| Other write operations outside exact runtime gate | 31 | Four policy candidates, one conditional preview/apply operation, 11 destructive operations, 15 other locked writes. Fixture evidence varies; none is qualified live. |
+| Private export | 1 | Owner-only export handler fixture; ordinary connector bulk export locked. Separate actual read-only delivery and scope acceptance required. |
+| **TOTAL** | **61** | **36 remaining writes + 1 private export**, independently qualify each operation and client. |
+
+The exact-head synthetic Code Mode workflow actually ran a pinned local Worker and real MCP client. Its [job log](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725/job/160320844985) reports 61 discoveries, 21 read receipts, seven inert proposal receipts, 33 blocked receipts, egress blocked and quota enforced. [Mobile approval](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362809), [hosted container smoke](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362676) and [general CI](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362659) passed on the same commit. No synthetic receipt is a live mutation.
+
+## Exact live owner receipts
+
+| Operation | Surface | Verified outcome | Boundaries |
+|---|---|---|---|
+| `gh_project_item_edit` | Dot connector proposal + owner Safari | Explicit denial left status/control unchanged; owner-approved one exact status transition; durable verified journal, independent GitHub readback, deployed duplicate/replay refused (recorded in #138). | No other field or arbitrary target qualified. |
+| `gh_project_item_create` | Dot connector proposal + owner Safari | Corrected distinct draft receipt canary executed exactly one draft with independently verified title/body; earlier ambiguous intent retained. Earlier conversation acceptance, not a new call here. | No arbitrary draft creation or batch conversion. |
+| `gh_project_item_add` | **Owner-local private Safari**, not client connector | First review expired without durable claim; second explicit passkey approval succeeded. 00:26 UTC independent signed-in UI showed exactly one intended membership Todo, control absent; 00:26:25 UTC journal aggregate verified=1. Sanitized receipt SHA-256 `4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838`. | No explicit live denial/replay evidence; fixture-only denial/replay. No independent Dot/ChatGPT/Codex/Cloudflare live membership route proof. |
+
+The earlier production scratch organization has installed issue-event subscriptions and unaudited external polling. The separate private qualification organization has no installed apps/organization webhooks, classic PATs blocked, OAuth restricted, sole owner, private test scope and dedicated fine-grained credential. Its isolation proof supported the exact membership canary. Draft conversion and every new event type still require fresh, event-specific isolation and independent readback.
+
+## Surface acceptance
+
+| Surface | Proven | Remaining |
+|---|---|---|
+| Code Mode CI Worker | 61 synthetic receipts (21 reads, 7 inert proposals, 33 explicitly blocked). Real MCP client + pinned local Worker. | All actual client/live writes still unproven. |
+| Dot | Prior discovery and synthetic reads reported; two exact live connector-proposal writes with separate owner Safari approval. | Every other actual operation, including membership direct client proof, plus current-head independent full read acceptance. |
+| Owner-local private Safari | Three independently approved owner decisions; membership direct owner-local proposal+mutation. | Not an independent proof of every remote connector. Keep one-at-a-time and separate owner approval. |
+| Corrected local stdio | 61/21/0/40 protective contract; runtime/inventory diagnostics and three scoped actual view metadata reads, two complete views. | This is standalone local evidence, not active tunnel deployment or 21 actual read calls. |
+| Regular ChatGPT | Prior 61 discovery and 21 synthetic reads reported. | Independent live client reads/writes and authentication. |
+| Local Codex | Prior 61-name discovery reported. | Actual independent client calls, read and exact live write qualification. |
+| Managed Codex Cloud | No independent acceptance receipt here. | Discovery, all reads and exact live writes. |
+| SDK / CLI / HTTP | Operation-specific transport and security fixtures vary. | Actual deployment/client identity and live exact receipts. |
+
+## Remaining qualification order
+
+1. Draft conversion in the dedicated qualification environment: fresh event-specific isolation, exact disposable draft and destination repository, actual scope/baseline, explicit independent owner review, one native mutation and complete readback. No retry after ambiguity.
+2. Draft title, anchored item move, title-only view rename, ordinary view creation: preserve all unrelated contents, fields, ordering and workflows; verify exact readback; never conflate view creation with prune, grouping, or ordered creation.
+3. Other metadata/create/link/field policy candidates, conditional subissue link and remaining operations: exact gate integration and isolated acceptance one operation at a time. Destructive, permission, lifecycle, workflow and browser-only changes stay locked.
+4. Independently qualify each intended client surface. One successful owner-local canary cannot stand in for a client-proposal receipt.
+
+Use one pending review, recover the existing review link from the private owner page rather than reissue it, and reuse enrolled passkey. Explicitly authorize a fresh proposal only if the prior review is terminal/expired and the exact durable intent is unclaimed. Do not automate approvals, bypass private passkey, reopen consumed reviews or reset any journal. A local-only lifecycle probe candidate passed four signed/bounded handoff tests and five previous dispatcher regression fixtures; not deployed.
+
+## Canonical 61-name matrix
+
+Legend: **read** = protected read forwarding; **live** = narrow exact owner canary; **fixture** = exact gate or explicit offline plan, not live; **locked write** = outside exact gate; **export** = owner-only fixture, model connector locked. Each row's synthetic receipt comes from the actual Code Mode CI run; independent per-surface proof flags and precise limitations appear in the JSON companion.
+
+| Tool | Category | Synthetic CI receipt | Owner live proof |
+|---|---|---|---|
+| `gh_auth_status` | protected-read | read | Not evidenced |
+| `gh_deployment_drift` | protected-read | read | Not evidenced |
+| `gh_issue_close` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_issue_create` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_issue_edit` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_issue_inspect` | protected-read | read | Not evidenced |
+| `gh_issue_list` | protected-read | read | Not evidenced |
+| `gh_label_ensure` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_pr_create` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_pr_list` | protected-read | read | Not evidenced |
+| `gh_pr_merge` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_preflight` | protected-read | read | Not evidenced |
+| `gh_project_access` | protected-read | read | Not evidenced |
+| `gh_project_collaborator_set` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_copy` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_create` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_draft_convert` | fixture-qualified-exact-plan | blocked | Not evidenced |
+| `gh_project_draft_edit` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
+| `gh_project_edit` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_export` | private-export-locked | blocked | Not evidenced |
+| `gh_project_field_create` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_field_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_field_list` | protected-read | read | Not evidenced |
+| `gh_project_field_option_update` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_issue_field_set` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_issue_fields` | protected-read | read | Not evidenced |
+| `gh_project_item_add` | exact-live-owner-canary | inert-proposal | Owner-local private Safari, not Dot/ChatGPT/Codex connector |
+| `gh_project_item_archive` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_item_create` | exact-live-owner-canary | inert-proposal | Dot proposal + owner Safari |
+| `gh_project_item_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_item_edit` | exact-live-owner-canary | inert-proposal | Dot proposal + owner Safari |
+| `gh_project_item_list` | protected-read | read | Not evidenced |
+| `gh_project_item_move` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
+| `gh_project_item_scope` | protected-read | read | Not evidenced |
+| `gh_project_iteration_configure` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_link` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_list` | protected-read | read | Not evidenced |
+| `gh_project_mark_template` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_snapshot` | protected-read | read | Not evidenced |
+| `gh_project_unlink` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_view` | protected-read | read | Not evidenced |
+| `gh_project_view_create` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
+| `gh_project_view_create_ordered` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_view_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_view_edit` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
+| `gh_project_views_list` | protected-read | read | Not evidenced |
+| `gh_project_workflow_autoadd_configure` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_workflow_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_project_workflow_list` | protected-read | read | Not evidenced |
+| `gh_project_workflow_view` | protected-read | read | Not evidenced |
+| `gh_resource_links` | protected-read | read | Not evidenced |
+| `gh_runtime_version` | protected-read | read | Not evidenced |
+| `gh_status_update_create` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_status_update_delete` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_status_update_edit` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_status_update_list` | protected-read | read | Not evidenced |
+| `gh_subissue_link` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_subissue_reprioritize` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_subissue_unlink` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_tool_inventory` | protected-read | read | Not evidenced |
+
+False proof flags in the companion manifest mean this evidence register does not establish that independent capability; they do not mean a future capability is impossible. Discovery and fixture acceptance are not live authorization.
