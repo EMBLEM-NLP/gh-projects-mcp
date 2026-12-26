@@ -44,10 +44,11 @@ function showActions(s,version){
  const unsettled=a.some(x=>['claimed','uncertain','unavailable'].includes(x.intentState));
  const knownIdle=['NOT_STARTED','ENROLLMENT_VERIFIED','DECISION_DENIED','DECISION_EXECUTED','REVIEW_EXPIRED'].includes(s.diagnostic);
  const outcomeUnknown=s.pending===null&&(!knownIdle||(s.diagnostic==='DECISION_EXECUTED'&&!a.some(x=>x.intentState==='verified')));
- const blocked=prepareUnknown||s.proposalQuarantined||unsettled||outcomeUnknown;
+ const blocked=prepareUnknown||s.proposalQuarantined||unsettled||outcomeUnknown||s.reviewExpiredUnclaimed===true;
+ const expiredUnclaimed=s.reviewExpiredUnclaimed===true&&!prepareUnknown&&!s.proposalQuarantined&&s.pending===null&&s.diagnostic==='REVIEW_PREPARED'&&a.length===1&&dateFieldActionId(a[0].id)&&a[0].intentState==='unavailable';
  const waiting=s.pending!==null;
  const canPrepare=!blocked&&!waiting&&!preparing&&s.enrolled===true;
- g('actionState').textContent=blocked?'Session quarantined or outcome unconfirmed. Do not prepare another action. Check independent owner evidence.':waiting?'One review is pending or its state is unconfirmed. No other action can be prepared.':preparing?'Preparing one review; wait for confirmation.':s.enrolled!==true?'Enroll the owner passkey before preparing an action.':'Choose one fixed action. A separate exact passkey decision is required.';
+ g('actionState').textContent=expiredUnclaimed?'Review window expired; this session recorded no decision request or intent claim. The one-review session is consumed. Do not prepare again; check independent owner evidence.':blocked?'Session quarantined or outcome unconfirmed. Do not prepare another action. Check independent owner evidence.':waiting?'One review is pending or its state is unconfirmed. No other action can be prepared.':preparing?'Preparing one review; wait for confirmation.':s.enrolled!==true?'Enroll the owner passkey before preparing an action.':'Choose one fixed action. A separate exact passkey decision is required.';
  for(const entry of a){
   const row=document.createElement('div'),label=document.createElement('p'),button=document.createElement('button');
   const assignment=labelActionId(entry.id),createField=dateFieldActionId(entry.id),createView=viewCreateActionId(entry.id);

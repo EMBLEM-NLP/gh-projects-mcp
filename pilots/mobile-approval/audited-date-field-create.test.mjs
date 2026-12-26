@@ -15,7 +15,9 @@ const origin='https://fixture.invalid.ts.net:8445',hostname='fixture.invalid.ts.
 async function fixture(tt,{kind='verified',name='Implemented'}={}){
  let clock=start,writes=0,claimed=false;const now=()=>clock,state=structuredClone(base),dir=mkdtempSync(join(tmpdir(),'date-field-signed-')),durable=openCanaryJournal(dir),cred=openCredentialStore(dir);
  tt.after(()=>{durable.close();cred.close();rmSync(dir,{recursive:true,force:true});});
- const journal={state:k=>durable.state(k),claim:async k=>{const ok=await durable.claim(k);if(ok){claimed=true;if(kind==='expiry claim')clock=start+180001;}return ok;},finish:(k,v)=>durable.finish(k,v)};
+ let enteredClaim,releaseClaim;
+ const claimEntered=new Promise(r=>{enteredClaim=r;}),resumeClaim=new Promise(r=>{releaseClaim=r;});
+ const journal={state:k=>durable.state(k),claim:async k=>{if(kind==='pause before claim'){enteredClaim();await resumeClaim;}const ok=await durable.claim(k);if(ok){claimed=true;if(kind==='expiry claim')clock=start+180001;if(kind==='pause after claim'){enteredClaim();await resumeClaim;}}return ok;},finish:(k,v)=>durable.finish(k,v)};
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url');
  await cred.storeCredential(ctx,{id,publicKey:encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]])),counter:0,transports:[]});
  const target={...scope,name};
@@ -29,7 +31,7 @@ async function fixture(tt,{kind='verified',name='Implemented'}={}){
   const hdr={};const res={setHeader(k,v){hdr[k.toLowerCase()]=v},end(b){this.body=b}};await app[side](req,res);let data;try{data=JSON.parse(res.body)}catch{data=res.body}return {code:res.statusCode,data,hdr};
  }
  async function signed(review){const h=b=>createHash('sha256').update(b).digest(),data=Buffer.from(JSON.stringify({type:'webauthn.get',challenge:review.options.challenge,origin,crossOrigin:false})),counter=(await cred.getCredential(ctx)).counter,c=Buffer.alloc(4);c.writeUInt32BE(counter+1);const auth=Buffer.concat([h(hostname),Buffer.from([5]),c]);return {id,rawId:id,type:'public-key',clientExtensionResults:{},response:{clientDataJSON:data.toString('base64url'),authenticatorData:auth.toString('base64url'),signature:sign('sha256',Buffer.concat([auth,h(data)]),key.privateKey).toString('base64url')}};}
- return {r,config,journal,cred,state,call,signed,trustedScope,writes:()=>writes,now,advance:ms=>{clock+=ms},restart:()=>{app=createOwnerCanaryHost(config)},args:{owner:scope.owner,number:scope.number,name,dataType:'DATE'},prepare:()=>call('operator','/api/canary/prepare',{action:'date-field-create'}),status:async()=>{const v=await call('operator','/api/canary/status');assert.equal(v.hdr['cache-control'],'no-store');return v.data}};
+ return {r,config,journal,cred,state,call,signed,trustedScope,claimEntered,releaseClaim,writes:()=>writes,now,advance:ms=>{clock+=ms},restart:()=>{app=createOwnerCanaryHost(config)},args:{owner:scope.owner,number:scope.number,name,dataType:'DATE'},prepare:()=>call('operator','/api/canary/prepare',{action:'date-field-create'}),status:async()=>{const v=await call('operator','/api/canary/status');assert.equal(v.hdr['cache-control'],'no-store');return v.data}};
 }
 test('default exact gate refuses DATE create; no structural exclusive grant',async()=>{const g=createExactWriteGate({resolveScope:async()=>({allowed:true,fingerprint:'fixture'}),verifyDecision:async()=>true,invoke:async()=>{throw Error('must not invoke')}});await assert.rejects(g.begin(ctx,'gh_project_field_create',{owner:scope.owner,number:scope.number,name:'Implemented',dataType:'DATE'}),/locked/);assert.throws(()=>createExactWriteGate({resolveScope:async()=>({}),verifyDecision:async()=>true,invoke:async()=>{},isolatedDateFieldPlan:{}}),/capability unavailable/);});
 for(const name of ['Implemented','Completed'])test('actual signed owner route creates only '+name+' once, preserves controls, no connector/replay',async tt=>{
@@ -48,7 +50,7 @@ for(const name of ['Implemented','Completed'])test('actual signed owner route cr
  st=await x.status();assert.equal(st.pending,null);assert.equal(st.proposalQuarantined,false);const diag=st.diagnostic;assert.equal((await x.call('operator',path+rq.data.id)).code,409);assert.equal((await x.status()).diagnostic,diag);assert.equal((await x.prepare()).code,409);x.restart();assert.equal((await x.prepare()).code,409);
  assert.deepEqual(x.state.views,base.views);assert.deepEqual(x.state.items,base.items);assert.deepEqual(x.state.repositoryRecords,base.repositoryRecords);
 });
-for(const kind of ['lost','wrong ack','visible','expiry claim','expiry read','audit drift'])test('signed '+kind+' remains uncertain, journal locked and no retry',async tt=>{const x=await fixture(tt,{kind});const rq=await x.prepare();assert.equal(rq.code,200);const path='/api/operator/review/',review=(await x.call('operator',path+rq.data.id)).data,assertion=await x.signed(review);const reply=await x.call('operator',path+rq.data.id+'/decision',{decision:'approve',assertion});assert.equal(reply.data.status,'uncertain');assert.equal(x.writes(),['expiry claim','expiry read','audit drift'].includes(kind)?0:1);assert.equal(await x.journal.state(x.r.plan.intentKey),'uncertain');assert.equal((await x.status()).proposalQuarantined,true);assert.equal((await x.prepare()).code,409);x.restart();assert.equal((await x.prepare()).code,409);});
+for(const kind of ['lost','wrong ack','visible','expiry claim','expiry read','audit drift'])test('signed '+kind+' remains uncertain, journal locked and no retry',async tt=>{const x=await fixture(tt,{kind});const rq=await x.prepare();assert.equal(rq.code,200);const path='/api/operator/review/',review=(await x.call('operator',path+rq.data.id)).data,assertion=await x.signed(review);const reply=await x.call('operator',path+rq.data.id+'/decision',{decision:'approve',assertion});assert.equal(reply.data.status,'uncertain');assert.equal(x.writes(),['expiry claim','expiry read','audit drift'].includes(kind)?0:1);assert.equal(await x.journal.state(x.r.plan.intentKey),'uncertain');assert.equal((await x.status()).proposalQuarantined,true);assert.equal((await x.status()).reviewExpiredUnclaimed,false);x.advance(180001);assert.equal((await x.status()).reviewExpiredUnclaimed,false);assert.equal((await x.prepare()).code,409);x.restart();assert.equal((await x.prepare()).code,409);});
 test('fresh audit window required before preparing, zero write',async tt=>{const x=await fixture(tt);x.advance(300001);assert.equal((await x.prepare()).code,409);assert.equal(x.writes(),0);assert.equal(await x.journal.state(x.r.plan.intentKey),null);});
 
 test('public fixture scope is an opaque host-minted capability, denial and scope substitution refuse',async tt=>{
@@ -64,4 +66,31 @@ test('public fixture scope is an opaque host-minted capability, denial and scope
  await assert.rejects(prepareAuditedDateFieldCapability({...config,target:{...config.target,name:'arbitrary'}}));
  assert.equal((await prepareAuditedDateFieldCapability(config)).plan.display.name,'Completed');
  assert.equal(f.writes(),0);
+});
+
+for(const name of ['Implemented','Completed'])test('clean '+name+' expiry has explicit advisory, stale GET cannot change it, session consumed and no retry',async tt=>{
+ const x=await fixture(tt,{name}),rq=await x.prepare(),path='/api/operator/review/';
+ assert.equal(rq.code,200);assert.equal((await x.status()).reviewExpiredUnclaimed,false);
+ const stale='00000000-0000-4000-8000-000000000000';
+ assert.equal((await x.call('operator',path+stale)).code,409);
+ assert.equal((await x.status()).reviewExpiredUnclaimed,false);
+ x.advance(180001);let st=await x.status();
+ assert.equal(st.reviewExpiredUnclaimed,true);assert.equal(st.diagnostic,'REVIEW_PREPARED');assert.equal(st.pending,null);assert.equal(st.proposalQuarantined,false);assert.equal(st.configuredActions[0].intentState,'unavailable');
+ assert.equal((await x.call('operator',path+rq.data.id)).code,409);assert.equal((await x.status()).reviewExpiredUnclaimed,true);
+ assert.equal((await x.prepare()).code,409);assert.equal(x.writes(),0);assert.equal(await x.journal.state(x.r.plan.intentKey),null);
+ // A stale decision submission is not a read-only navigation and may not be
+ // misclassified as clean expiry, even if the specific POST is rejected.
+ assert.equal((await x.call('operator',path+rq.data.id+'/decision',{decision:'deny'})).code,409);
+ assert.equal((await x.status()).reviewExpiredUnclaimed,false);assert.equal(x.writes(),0);
+ assert.equal((await x.prepare()).code,409);
+});
+for(const name of ['Implemented','Completed'])for(const kind of ['pause before claim','pause after claim'])test('expiry during in-flight '+name+' '+kind+' never shows clean advisory',async tt=>{
+ const x=await fixture(tt,{kind,name}),rq=await x.prepare(),path='/api/operator/review/',v=(await x.call('operator',path+rq.data.id)).data;
+ const decision=x.call('operator',path+rq.data.id+'/decision',{decision:'approve',assertion:await x.signed(v)});
+ try{await x.claimEntered;x.advance(180001);const st=await x.status();
+ assert.equal(st.pending,null);assert.equal(st.reviewExpiredUnclaimed,false);
+ assert.equal(st.configuredActions[0].intentState,kind==='pause after claim'?'claimed':'unavailable');
+ assert.equal((await x.prepare()).code,409);assert.equal(x.writes(),0);
+ }finally{x.releaseClaim();await decision;}
+ assert.equal((await x.status()).reviewExpiredUnclaimed,false);assert.equal(x.writes(),0);
 });

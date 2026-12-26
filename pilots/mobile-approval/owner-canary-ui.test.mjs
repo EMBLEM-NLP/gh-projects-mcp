@@ -130,3 +130,13 @@ test('stable owner page only prepares one exact view-create action without autom
  }
  const mixed=await setup({...state,configuredActions:[action,{id:'date-1',title:'Other',field:'Implemented',date:'2026-12-25',intentState:null,requiresFreshPreflight:true}]});assert.equal(mixed.els.actionList.children.length,0);
 });
+
+for(const fieldName of ['Implemented','Completed'])test('clean consumed '+fieldName+' DATE-field expiry is advisory only; ambiguous and quarantined states retain refusal',async()=>{
+ const f={id:'date-field-create',title:'Create custom DATE field',fieldName,dataType:'DATE',intentState:'unavailable',requiresFreshPreflight:true};
+ const st={...ownerState,diagnostic:'REVIEW_PREPARED',configuredActions:[f],reviewExpiredUnclaimed:true};
+ const good=await setup(st);assert.match(good.els.actionState.textContent,/Review window expired.*one-review session is consumed.*Do not prepare again/);assert.equal(btn(good).disabled,true);await btn(good).onclick();assert.equal(good.reqs.length,1);
+ for(const v of [{...st,proposalQuarantined:true},{...st,configuredActions:[{...f,intentState:'claimed'}]},{...st,configuredActions:[{...f,intentState:'uncertain'}]},{...st,diagnostic:'DECISION_APPROVE_RECEIVED'},{...st,diagnostic:'DECISION_UNCERTAIN'},{...st,reviewExpiredUnclaimed:false}]){
+  const x=await setup(v);assert.doesNotMatch(x.els.actionState.textContent,/Review window expired/);assert.equal(btn(x).disabled,true);await btn(x).onclick();assert.equal(x.reqs.length,1);
+ }
+ const forged=await setup({...st,diagnostic:'NOT_STARTED',configuredActions:[{...f,intentState:null}]});assert.equal(btn(forged).disabled,true);await btn(forged).onclick();assert.equal(forged.reqs.length,1);
+});
