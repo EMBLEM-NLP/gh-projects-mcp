@@ -55,3 +55,14 @@ test('quota, deterministic inert proposal and no mutation readback',async()=>{
  assert.equal((await call(createRequest(),'gh_project_item_list',fixtureArgs.gh_project_item_list)).data.totalCount,1);
 });
 
+
+test('axis capability is explicitly unavailable in the synthetic API fixture, never a proposal',async()=>{
+ const args={owner:'fixture-org',number:22,roadmapDateFieldsViewId:'PVTV_SYNTHETIC'};
+ for(const name of ['gh_project_view','gh_project_views_list']){
+  const r=await call(createRequest(),name,args);
+  assert.equal(r.code,'capability_unavailable');assert.equal(r.capability,'browser-ui:roadmapDateFields');assert.equal(r.mutationCount,0);
+ }
+ const set={owner:'fixture-org',number:22,viewName:'Fixture board',viewId:'PVTV_SYNTHETIC',roadmapDateFields:{expected:{startFieldId:'PVTSSF_A',targetFieldId:null},requested:{startFieldId:'PVTSSF_A',targetFieldId:'PVTSSF_B'}}};
+ const r=await call(createRequest(),'gh_project_view_edit',set);
+ assert.equal(r.code,'capability_unavailable');assert.equal(r.capability,'browser-ui:roadmapDateFields');assert.equal(r.mutationCount,0);assert.equal(r.proposal,undefined);
+});

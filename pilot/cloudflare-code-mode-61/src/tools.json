@@ -714,7 +714,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Convert a draft-issue item into a real repository issue (convertProjectV2DraftIssueItemToIssue). The item keeps its board field values.",
+      "description": "Convert a draft-issue item into a real repository issue (convertProjectV2DraftIssueItemToIssue). Verify actual Project field preservation independently before and after; conversion does not establish implementation or completion dates.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1817,10 +1817,11 @@
     },
     {
       "capabilities": [
-        "github"
+        "github",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "Get project metadata and views. Check viewsComplete before relying on view membership. On enrichment failure, views contains any known primary rows or null.",
+      "description": "Get project metadata and views. Check viewsComplete before relying on view membership. On enrichment failure, views contains any known primary rows or null. Explicit roadmapDateFieldsViewId requests scoped browser observation of the roadmap axes; unavailable on API-only hosts.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1832,6 +1833,11 @@
           },
           "owner": {
             "description": "GitHub username or org login",
+            "type": "string"
+          },
+          "roadmapDateFieldsViewId": {
+            "description": "Explicit browser-observed roadmap date axes for this immutable view ID; unavailable on API-only hosts",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2095,10 +2101,11 @@
     {
       "capabilities": [
         "github",
-        "browser-ui:groupBy"
+        "browser-ui:groupBy",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "Edit one Project view by name. name/layout/filter/visibleFieldIds are GraphQL-backed. groupBy is the only browser-ui fallback.",
+      "description": "Edit one Project view by name. name/layout/filter/visibleFieldIds are GraphQL-backed. groupBy is a browser-ui fallback. Roadmap date axes require an explicit exclusive viewId and expected/requested mapping; generic view edit refuses browser-only axis mutations.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2137,6 +2144,44 @@
             "description": "Project owner login",
             "type": "string"
           },
+          "roadmapDateFields": {
+            "additionalProperties": false,
+            "description": "Exclusive browser-only one-axis edit with exact prior and requested mapping. Null means independently observed No date; not supported by the generic view handler.",
+            "properties": {
+              "expected": {
+                "additionalProperties": false,
+                "properties": {
+                  "startFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetFieldId": {
+                    "$ref": "#/properties/roadmapDateFields/properties/expected/properties/startFieldId"
+                  }
+                },
+                "required": [
+                  "startFieldId",
+                  "targetFieldId"
+                ],
+                "type": "object"
+              },
+              "requested": {
+                "$ref": "#/properties/roadmapDateFields/properties/expected"
+              }
+            },
+            "required": [
+              "expected",
+              "requested"
+            ],
+            "type": "object"
+          },
           "showHierarchy": {
             "description": "Unsupported by the public view API. Supplying this option returns a diagnostic before any write.",
             "type": "boolean"
@@ -2172,6 +2217,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "viewId": {
+            "description": "Immutable view ID, required only with roadmapDateFields",
+            "minLength": 1,
+            "type": "string"
+          },
           "viewName": {
             "description": "Current exact view name",
             "type": "string"
@@ -2195,10 +2245,11 @@
     },
     {
       "capabilities": [
-        "github"
+        "github",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "List all project views with IDs, layout, filter, visible fields and grouping. Checks page totals and returns an error if enumeration fails.",
+      "description": "List all project views with IDs, layout, filter, visible fields and grouping. Checks page totals and returns an error if enumeration fails. Explicit roadmapDateFieldsViewId requests scoped browser observation of roadmap axes; unavailable on API-only hosts.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2210,6 +2261,11 @@
           },
           "owner": {
             "description": "Project owner login",
+            "type": "string"
+          },
+          "roadmapDateFieldsViewId": {
+            "description": "Explicit browser-observed roadmap date axes for this immutable view ID; unavailable on API-only hosts",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2772,4 +2828,3 @@
     }
   ]
 }
-

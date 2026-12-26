@@ -23,8 +23,15 @@ try{
  const result=await invoke('execute',`async () => codemode.request(${JSON.stringify({method:'POST',path:'/ops/'+name,body:args})})`);
  assert.equal(result.synthetic,true);assert.equal(result.mutationCount,0);assert.equal(result.code,policy[name]==='read'?'fixture_read':policy[name]==='proposal'?'proposal_required':name==='gh_project_workflow_autoadd_configure'?'capability_unavailable':'blocked');
  }
+ // Optional roadmap date-axis capability is not a synthetic proposal nor a native read.
+ const axisRead={owner:'fixture-org',number:22,roadmapDateFieldsViewId:'PVTV_SYNTHETIC'};
+ const axisWrite={owner:'fixture-org',number:22,viewName:'Fixture board',viewId:'PVTV_SYNTHETIC',roadmapDateFields:{expected:{startFieldId:'PVTF_A',targetFieldId:null},requested:{startFieldId:'PVTF_A',targetFieldId:'PVTF_B'}}};
+ for(const [operation,body] of [['gh_project_view',axisRead],['gh_project_views_list',axisRead],['gh_project_view_edit',axisWrite]]){
+  const r=await invoke('execute',`async () => codemode.request(${JSON.stringify({method:'POST',path:'/ops/'+operation,body})})`);
+  assert.equal(r.code,'capability_unavailable');assert.equal(r.capability,'browser-ui:roadmapDateFields');assert.equal(r.mutationCount,0);assert.equal(r.proposal,undefined);
+ }
  const escape=await invoke('execute','async () => {try {await fetch("http://127.0.0.1:8798/mcp");return false;}catch{return true;}}');assert.equal(escape,true);
  const quota=await invoke('execute','async () => {let r;for(let i=0;i<9;i++){r=await codemode.request({method:"POST",path:"/ops/gh_tool_inventory",body:{}})}return r}');assert.equal(quota.code,'quota_exceeded');
- console.log(JSON.stringify({outcome:'passed',discovery:61,readReceipts:21,inertProposalReceipts:7,blockedReceipts:33,egressBlocked:true,quotaEnforced:true}));
+ console.log(JSON.stringify({outcome:'passed',discovery:61,readReceipts:21,inertProposalReceipts:7,blockedReceipts:33,egressBlocked:true,quotaEnforced:true,browserAxisUnavailable:true}));
 }finally{await client.close()}
 

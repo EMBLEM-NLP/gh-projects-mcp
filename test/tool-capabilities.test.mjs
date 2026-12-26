@@ -13,11 +13,20 @@ test('workflow auto-add configure is advertised as browser-ui only', () => {
   assert.deepEqual(tool.capabilities, ['browser-ui']);
 });
 
-test('normal view CRUD remains API-capable with only groupBy marked as browser fallback', () => {
+test('normal view CRUD remains API-capable with explicit browser-only settings', () => {
   const contract = JSON.parse(readFileSync(join(repoRoot, 'contracts/tools.json'), 'utf8'));
   for (const name of ['gh_project_view_create', 'gh_project_view_edit']) {
     const tool = contract.tools.find((entry) => entry.name === name);
     assert.ok(tool, `expected ${name} in contract`);
-    assert.deepEqual(tool.capabilities, ['github', 'browser-ui:groupBy']);
+    assert.deepEqual(tool.capabilities, name==='gh_project_view_edit'?['github','browser-ui:groupBy','browser-ui:roadmapDateFields']:['github','browser-ui:groupBy']);
   }
+});
+
+test('roadmap date-axis reads advertise explicit browser-only optional capability',()=>{
+ const contract=JSON.parse(readFileSync(join(repoRoot,'contracts/tools.json'),'utf8'));
+ for(const name of ['gh_project_view','gh_project_views_list']){
+  const tool=contract.tools.find(t=>t.name===name);
+  assert.deepEqual(tool.capabilities,['github','browser-ui:roadmapDateFields']);
+  assert.ok(tool.inputSchema.properties.roadmapDateFieldsViewId);
+ }
 });

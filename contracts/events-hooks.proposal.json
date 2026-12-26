@@ -159,8 +159,8 @@
         "github-webhook"
       ],
       "subject": "configured Project ID and item/content node IDs/action",
-      "consumer": "authoritative native Project readback; detect drift or prepare a reconciliation proposal",
-      "availability": "verify event availability and source schema before enabling",
+      "consumer": "authoritative native Project readback; detect drift or prepare a reconciliation proposal. Exact configured Status transition to Done may prepare evidence-backed blank Implemented/Completed DATE proposals only, with separate owner approval and no dispatch.",
+      "availability": "Organization projects_v2_item webhook is public preview; verify exact source schema and fresh independent scope before separately authorized subscription; source-only dry-run roadmap-done-hook candidate, not enabled",
       "skills": [
         "gh-project-read-audit",
         "gh-project-issue-lifecycle"

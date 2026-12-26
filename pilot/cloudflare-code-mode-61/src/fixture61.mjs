@@ -115,6 +115,7 @@ export function createRequest(maxCalls=8){
   const name=opts.path.slice(5),t=tools.get(name);
   if(!t)return response(null,'unknown_operation');
   if(!opts.body||typeof opts.body!=='object'||Array.isArray(opts.body)||Buffer.byteLength(JSON.stringify(opts.body))>4096||!valid(t.inputSchema,opts.body))return response(name,'invalid_input');
+  if(((name==='gh_project_view'||name==='gh_project_views_list')&&Object.hasOwn(opts.body,'roadmapDateFieldsViewId'))||(name==='gh_project_view_edit'&&(Object.hasOwn(opts.body,'roadmapDateFields')||Object.hasOwn(opts.body,'viewId'))))return response(name,'capability_unavailable',{capability:'browser-ui:roadmapDateFields'});
   if(name==='gh_project_workflow_autoadd_configure' || ((name==='gh_project_view_edit'||name==='gh_project_view_create')&&(Object.hasOwn(opts.body,'groupBy')||opts.body.views?.some(v=>Object.hasOwn(v,'groupBy')))))return response(name,'capability_unavailable',{capability:'browser-ui'});
   if(policy[name]==='locked')return response(name,'blocked');
   if(stable(opts.body)!==stable(fixtureArgs[name]))return response(name,'scope_denied');
