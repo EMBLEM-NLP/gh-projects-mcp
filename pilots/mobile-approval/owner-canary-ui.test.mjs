@@ -101,3 +101,17 @@ test('restoring page during prepare acknowledgement blocks any new action, no re
  resolve(receipt);await pending;assert.match(f.els.actionState.textContent,/Do not retry/);
  await f.update(ownerState);assert.equal(btn(f).disabled,true);await stale.onclick();assert.equal(f.reqs.filter(r=>r.opts.method==='POST').length,1);
 });
+
+test('DATE field create action is distinct, exact and rejects mixed or arbitrary scope',async()=>{
+ const field={id:'date-field-create',title:'Create custom DATE field',fieldName:'Implemented',dataType:'DATE',intentState:null,requiresFreshPreflight:true};
+ const state={...ownerState,configuredActions:[field]},f=await setup(state);
+ assert.match(f.els.actionList.children[0].children[0].textContent,/Create custom DATE field Implemented/);
+ assert.match(btn(f).textContent,/create DATE field Implemented/);
+ assert.equal(btn(f).disabled,false);
+ f.setResponse(p=>p.endsWith('/prepare')?receipt:{...state,pending:origin+path,pendingExpiresAt:180000,diagnostic:'REVIEW_PREPARED'});
+ await btn(f).onclick();assert.deepEqual(JSON.parse(f.reqs[1].opts.body),{action:'date-field-create'});assert.equal(f.reqs[1].opts.redirect,'error');
+ assert.equal(f.els.pending.hidden,false);assert.equal(btn(f).disabled,true);
+ for(const actions of [[field,action()],[{...field,fieldName:'Other'}],[{...field,dataType:'TEXT'}],[{...field,date:'2026-12-25'}],[{...field,labelName:'x'}]]){
+  const q=await setup({...state,configuredActions:actions});assert.equal(q.els.actionList.children.length,0);assert.equal(q.reqs.length,1);
+ }
+});

@@ -106,7 +106,7 @@ try{
  const expiresAt=typeof v.expiresAt==='number'?v.expiresAt:Date.parse(v.expiresAt);
  if(v.progressAvailable===true){if(v.id!==id||!exactPage())throw Error('Review identity mismatch');progressEnabled=true;progressExpiry=expiresAt;}
  if(!Number.isFinite(expiresAt)||Date.now()>=expiresAt){status.textContent='Review expired or has an invalid expiry. No decision sent from this page. Check owner-service status before requesting a fresh review.';throw Error('expiry');}
- let assignmentDisplayVerified=v.name!=='gh_issue_edit';
+ let assignmentDisplayVerified=v.name!=='gh_issue_edit',dateFieldDisplayVerified=v.name!=='gh_project_field_create';
  if(v.display){
   const x=v.display,operation=v.name??x.operation;
   const present=v=>typeof v==='string'&&v.trim().length>0;
@@ -121,6 +121,9 @@ try{
    else if(operation==='gh_issue_edit'&&x.operation===operation&&present(x.owner)&&Number.isSafeInteger(number)&&number>0&&x.issueNumber===3&&present(x.issueTitle)&&/^I_[A-Za-z0-9_-]+$/.test(x.issueId)&&x.repository===x.owner+'/project-canary'&&x.issueUrl==='https://github.com/'+x.repository+'/issues/'+x.issueNumber&&/^LA_[A-Za-z0-9_-]+$/.test(x.label?.id)&&x.label.name==='canary-label-qualification-v1'&&x.label.color==='84b6eb'&&x.label.description==='Disposable label creation qualification fixture.'&&Array.isArray(x.oldLabels)&&x.oldLabels.length===0&&Array.isArray(x.newLabels)&&x.newLabels.length===1&&x.newLabels[0]?.name===x.label.name&&x.newLabels[0]?.id===x.label.id&&v.arguments&&Object.keys(v.arguments).sort().join(',')==='labels,number,owner,repo'&&v.arguments.owner===x.owner&&v.arguments.repo==='project-canary'&&v.arguments.number===x.issueNumber&&Array.isArray(v.arguments.labels)&&v.arguments.labels.length===1&&v.arguments.labels[0]===x.label.name){
     detail='Add one label to issue #'+x.issueNumber+': '+x.issueTitle+' → '+x.label.name;assignmentDisplayVerified=true;
    }
+   else if(operation==='gh_project_field_create'&&x.operation===operation&&present(x.owner)&&Number.isSafeInteger(number)&&number>0&&['Implemented','Completed'].includes(x.name)&&x.dataType==='DATE'&&/^PVT_[A-Za-z0-9_-]+$/.test(x.projectId)&&v.arguments&&Object.keys(v.arguments).sort().join(',')==='dataType,name,number,owner'&&v.arguments.owner===x.owner&&v.arguments.number===number&&v.arguments.name===x.name&&v.arguments.dataType===x.dataType){
+    detail='Create one DATE field: '+x.name;dateFieldDisplayVerified=true;
+   }
    else if(operation==='gh_project_draft_convert'&&present(x.title)&&present(x.destination))detail='Convert one draft issue: '+x.title+' → '+x.destination;
    else if(operation==='gh_project_view_edit'&&Number.isSafeInteger(x.viewNumber)&&x.viewNumber>0&&present(x.oldName)&&present(x.newName))detail='Rename saved view #'+x.viewNumber+': '+x.oldName+' → '+x.newName;
    else if(operation==='gh_project_item_create'&&present(x.newDraft))detail='Create draft issue: '+x.newDraft;
@@ -130,7 +133,7 @@ try{
   document.getElementById('summary').textContent=prefix+detail;
  }
  d.textContent=JSON.stringify({display:v.display,operation:v.name,arguments:v.arguments,principal:v.principal,audience:v.audience,scope:v.scopeFingerprint,digest:v.digest,expiresAt:new Date(expiresAt).toISOString()},null,2);
- if(!assignmentDisplayVerified||pageInvalidated||!exactPage())throw Error('Review identity or restored page not confirmed.');
+ if(!assignmentDisplayVerified||!dateFieldDisplayVerified||pageInvalidated||!exactPage())throw Error('Review identity or restored page not confirmed.');
  status.textContent='Review ready. Expires at '+new Date(expiresAt).toLocaleTimeString()+'. No decision sent from this page.';
  phase='ready';approve.disabled=deny.disabled=false;
  function countdown(){

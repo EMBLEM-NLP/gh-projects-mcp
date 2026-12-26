@@ -195,3 +195,10 @@ test('terminal expiry is an exact server observation, no new approval or automat
  f.advance(10000);await flush();assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);release();await pending;
  assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
 });
+
+// The field creation prototype fails closed if the visible field does not match the exact signed arguments.
+test('DATE field review displays only matching exact custom field and rejects substituted details',async()=>{
+ const operation='gh_project_field_create',args={owner:'FIXTURE',number:22,name:'Implemented',dataType:'DATE'},display={operation,owner:'FIXTURE',number:22,projectId:'PVT_FIXTURE',name:'Implemented',dataType:'DATE'};
+ const f=await fixture({operation,args,display});assert.equal(f.els.summary.textContent,'Project FIXTURE #22 · Create one DATE field: Implemented');assert.equal(f.els.approve.disabled,false);
+ for(const bad of [{...display,name:'Completed'},{...display,dataType:'TEXT'},{...display,number:23},{...display,projectId:'bad'},undefined]){const x=await fixture({operation,args,display:bad});assert.equal(x.els.approve.disabled,true);assert.equal(x.els.deny.disabled,true);assert.equal(x.calls.filter(c=>c.options.method==='POST').length,0);}
+});
