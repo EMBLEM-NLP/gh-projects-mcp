@@ -35,7 +35,7 @@ function redactExpectedTitle(s,t){
 }
 export async function prepareAuditedDraftTitle({target,callRead,verifyIsolation,backend,journal,now=Date.now}={}){
  const t=targetOf(target);
- if(![callRead,verifyIsolation,backend?.gql,journal?.state,journal?.claim,journal?.finish,now].every(f=>typeof f==='function'))fail('trusted scoped read, audit, native writer and durable journal required');
+ if(![callRead,verifyIsolation,backend?.gqlWithApprovalDeadline,journal?.state,journal?.claim,journal?.finish,now].every(f=>typeof f==='function'))fail('trusted scoped read, audit, native writer and durable journal required');
  const coord={owner:t.owner,number:t.number},read=(n,a)=>Promise.resolve(callRead(n,a)).then(decode),expected=Object.freeze({itemId:t.itemId,title:t.toTitle});
  const validate=(n,a)=>{if(n!==operation||!eq(expected,a))fail('title-only exact tuple changed');return expected;};
  async function capture(){
@@ -85,9 +85,10 @@ export async function prepareAuditedDraftTitle({target,callRead,verifyIsolation,
  const writeOnce=async(n,a,deadline)=>{
   validate(n,a);assertApprovalDeadline(deadline);if(await journal.state(intentKey)!=='claimed')fail('exact durable draft title claim required');
   const fresh=await plan.read();if(!fresh.before||now()>=fresh.auditExpiresAt)fail('draft title precondition or isolation audit changed after claim');
-  assertApprovalDeadline(deadline);if(nativeStarted)fail('native title invocation already consumed');nativeStarted=true;
-  const r=await backend.gql(DRAFT_TITLE_MUTATION,'-f','draft='+t.draftId,'-f','title='+t.toTitle),d=r?.data?.updateProjectV2DraftIssue?.draftIssue;
-  if(r?.errors?.length||d?.id!==t.draftId||d.title!==t.toTitle||typeof d.body!=='string'||draftBodySha256(d.body)!==t.bodySha256)fail('native draft title acknowledgment differs');
+  if(await journal.state(intentKey)!=='claimed')fail('exact durable draft title claim changed');
+  assertApprovalDeadline(deadline);if(now()>=fresh.auditExpiresAt)fail('draft title isolation audit expired before dispatch');if(nativeStarted)fail('native title invocation already consumed');nativeStarted=true;
+  const r=await backend.gqlWithApprovalDeadline(DRAFT_TITLE_MUTATION,['-f','draft='+t.draftId,'-f','title='+t.toTitle],deadline),d=r?.data?.updateProjectV2DraftIssue?.draftIssue;
+  if((Object.hasOwn(r??{},'errors')&&(!Array.isArray(r.errors)||r.errors.length))||d?.id!==t.draftId||d.title!==t.toTitle||typeof d.body!=='string'||draftBodySha256(d.body)!==t.bodySha256)fail('native draft title acknowledgment differs');
   return{ok:true,id:t.draftId};
  };
  branded.set(plan,Object.freeze({writeOnce,journal}));return Object.freeze({draftTitlePlan:plan,writeOnce});

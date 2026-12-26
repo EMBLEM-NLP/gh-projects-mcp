@@ -4,6 +4,7 @@ import {Readable} from 'node:stream';import {mkdtempSync,rmSync} from 'node:fs';
 import {encodeCBOR} from '@levischuck/tiny-cbor';
 import {generateAuthenticationOptions,verifyAuthenticationResponse} from '@simplewebauthn/server';
 import {GhCliBackend,GitHubApiBackend} from '../../lib/github-backend.mjs';
+import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {openCanaryJournal} from './canary-journal.mjs';import {openCredentialStore} from './credential-store.mjs';
 import {createFixedOwnerPlanRegistry} from './fixed-owner-plan-registry.mjs';import {createOperatorReviewHandler} from './operator-routes.mjs';
 import {prepareAuditedDraftTitle,createExclusiveDraftTitleOwnerEntry,draftBodySha256,DRAFT_TITLE_MUTATION} from './audited-draft-title-plan.mjs';
@@ -17,10 +18,11 @@ const rows=()=>[{id:target.itemId,type:'DRAFT_ISSUE',isArchived:false,createdAt:
 const value=(id,name,type,v)=>({__typename:type,field:{id,name},...v});
 async function setup(tt,{kind='api',mode='none'}={}){
  const dir=mkdtempSync(join(tmpdir(),'draft-title-owner-fixture-')),durable=openCanaryJournal(dir),credentials=openCredentialStore(dir);tt.after(()=>{durable.close();credentials.close();rmSync(dir,{recursive:true,force:true})});
- const data=rows();let projectTime=timestamp,clock=1000,writes=0,claimed=false,other='unchanged',isolation=true,bodyCorrupt=false;
- const journal={state:k=>durable.state(k),claim:async k=>{const ok=await durable.claim(k);if(ok){claimed=true;if(mode==='expireAtClaim')clock+=180001;}return ok},finish:(k,v)=>durable.finish(k,v)};
+ const data=rows();let projectTime=timestamp,clock=1000,writes=0,claimed=false,claimReadStarted=false,other='unchanged',isolation=true,bodyCorrupt=false;
+ const journal={state:k=>mode==='claimDriftAfterRead'&&claimReadStarted?Promise.resolve(null):durable.state(k),claim:async k=>{const ok=await durable.claim(k);if(ok){claimed=true;if(mode==='expireAtClaim')clock+=180001;}return ok},finish:(k,v)=>durable.finish(k,v)};
  const fakeRead=async(n,a)=>{
   assert.equal(a.owner,n==='gh_issue_inspect'?'SYNTHETIC':target.owner);
+  if(claimed&&mode==='claimDriftAfterRead'&&n==='gh_project_snapshot')claimReadStarted=true;
   if(claimed&&mode==='expireDuringRead'&&n==='gh_project_snapshot')clock=181001;
   if(claimed&&mode==='driftAfterClaim'&&n==='gh_project_snapshot')data[0].content.body='unexpected body';
   let r;
@@ -36,10 +38,12 @@ async function setup(tt,{kind='api',mode='none'}={}){
   else throw Error('unexpected fixture read');
   return{content:[{type:'text',text:JSON.stringify(r)}]};
  };
- const verify=(doc,vars)=>{assert.equal(doc,DRAFT_TITLE_MUTATION);assert.deepEqual(vars,{draft:target.draftId,title:target.toTitle});writes++;data[0].content.title=target.toTitle;data[0].updatedAt=projectTime=finalStamp;if(mode==='lost')throw Error('fixture lost acknowledgement');if(mode==='controlDrift')other='changed';if(mode==='bodyDrift')data[0].content.body='changed';return{data:{updateProjectV2DraftIssue:{draftIssue:{id:mode==='wrongAck'?'wrong':target.draftId,title:data[0].content.title,body:data[0].content.body}}}}};
- const backend=kind==='api'?new GitHubApiBackend({token:'SYNTHETIC_FIXTURE',request({body}){return verify(body.query,body.variables)}}):new GhCliBackend({spawn(cmd,argv){assert.equal(cmd,'gh');const vars={};for(let i=4;i<argv.length;i+=2){assert.equal(argv[i],'-f');const eq=argv[i+1].indexOf('=');vars[argv[i+1].slice(0,eq)]=argv[i+1].slice(eq+1);}return{status:0,stdout:JSON.stringify(verify(argv[3].slice(6),vars)),stderr:''}}});
+ const verify=(doc,vars)=>{assert.equal(doc,DRAFT_TITLE_MUTATION);assert.deepEqual(vars,{draft:target.draftId,title:target.toTitle});writes++;data[0].content.title=target.toTitle;data[0].updatedAt=projectTime=finalStamp;if(mode==='lost')throw Error('fixture lost acknowledgement');if(mode==='controlDrift')other='changed';if(mode==='bodyDrift')data[0].content.body='changed';return{data:{updateProjectV2DraftIssue:{draftIssue:{id:mode==='wrongAck'?'wrong':target.draftId,title:data[0].content.title,body:data[0].content.body}}},...(mode==='malformedErrors'?{errors:{}}:{})}};
+ let dispatchDeadline;const assertDispatch=()=>{if(mode==='expireAtDispatch')clock+=180001;assertApprovalDeadline(dispatchDeadline);};
+ const rawBackend=kind==='api'?new GitHubApiBackend({token:'SYNTHETIC_FIXTURE',request({body}){assertDispatch();return verify(body.query,body.variables)}}):new GhCliBackend({spawn(cmd,argv){assertDispatch();assert.equal(cmd,'gh');const vars={};for(let i=4;i<argv.length;i+=2){assert.equal(argv[i],'-f');const eq=argv[i+1].indexOf('=');vars[argv[i+1].slice(0,eq)]=argv[i+1].slice(eq+1);}return{status:0,stdout:JSON.stringify(verify(argv[3].slice(6),vars)),stderr:''}}});
+ const backend=Object.freeze({gql:()=>{throw Error('generic dispatch prohibited');},gqlWithApprovalDeadline(document,flags,deadline){assertApprovalDeadline(deadline);dispatchDeadline=deadline;try{return rawBackend.gql(document,...flags)}finally{dispatchDeadline=undefined}}});
  const audit=async({scopeFingerprint})=>({verified:isolation,scopeFingerprint,operation:op,projectId:target.projectId,itemId:target.itemId,draftId:target.draftId,fromTitle:target.fromTitle,toTitle:target.toTitle,bodySha256:target.bodySha256,workflowTriggersVerified:isolation,externalSideEffectsExcluded:isolation,privateRepositoryVerified:isolation,auditId:'a'.repeat(64),expiresAt:601000});
- const prepared=await prepareAuditedDraftTitle({target,callRead:fakeRead,verifyIsolation:audit,backend,journal,now:()=>clock});
+ const prepared=await prepareAuditedDraftTitle({target,callRead:fakeRead,verifyIsolation:audit,backend:mode==='generic'?rawBackend:backend,journal,now:()=>clock});
  const key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url'),publicKey=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));
  await credentials.storeCredential(ctx,{id,publicKey,counter:0,transports:[]});
  const config={...prepared,journal,origin,rpID,...ctx,authenticateCaller:async s=>s===ownerControl?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,getCredential:credentials.getCredential,commitCounter:credentials.commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now:()=>clock,ttlMs:180000};
@@ -65,11 +69,13 @@ for(const kind of ['api','cli'])test('exact title-only native '+kind+' fixture t
  assert.equal(g.writes(),1);assert.equal(g.data[0].content.title,target.toTitle);assert.equal(g.data[0].content.body,'Exact draft body');
  assert.equal(await g.durable.state(g.prepared.draftTitlePlan.intentKey),'verified');assert.equal((await g.call(path+r.id+'/decision',{decision:'approve',assertion:sig})).code,409);assert.equal(g.writes(),1);
 });
-for(const mode of ['expireAtClaim','expireDuringRead','driftAfterClaim','lost','wrongAck','controlDrift','bodyDrift'])test(mode+' refuses or returns terminal uncertainty; never retries',async tt=>{
+for(const mode of ['expireAtClaim','expireDuringRead','expireAtDispatch','claimDriftAfterRead','driftAfterClaim','lost','wrongAck','malformedErrors','controlDrift','bodyDrift'])test(mode+' refuses or returns terminal uncertainty; never retries',async tt=>{
  const f=await setup(tt,{mode}),r=await f.request(),path='/api/operator/review/'+r.id,v=(await f.call(path)).data,result=await f.call(path+'/decision',{decision:'approve',assertion:await f.signed(v)});
- assert.equal(result.data.status,'uncertain');assert.equal(f.writes(),['expireAtClaim','expireDuringRead','driftAfterClaim'].includes(mode)?0:1);
+ assert.equal(result.data.status,'uncertain');assert.equal(f.writes(),['expireAtClaim','expireDuringRead','expireAtDispatch','claimDriftAfterRead','driftAfterClaim'].includes(mode)?0:1);
  assert.equal(await f.durable.state(f.prepared.draftTitlePlan.intentKey),'uncertain');assert.equal(await f.registry.isQuarantined(),true);await assert.rejects(f.request());
 });
 test('insufficient audit freshness, changed body, or stale isolation refuse proposal',async tt=>{
  for(const mode of ['time','body','audit']){const f=await setup(tt);if(mode==='time')f.advance(300001);if(mode==='body')f.changeBody();if(mode==='audit')f.disableAudit();await assert.rejects(f.request());assert.equal(f.writes(),0);}
 });
+
+test('generic draft-title native backend does not provide a qualifying deadline adapter',async tt=>{await assert.rejects(setup(tt,{mode:'generic'}),/trusted scoped read/);});
