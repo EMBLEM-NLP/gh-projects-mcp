@@ -7,21 +7,21 @@
   "counts": {
     "contract": 61,
     "protectedReads": 21,
-    "liveExactOwnerOperations": 4,
+    "liveExactOwnerOperations": 5,
     "fixtureGatedNonLive": 4,
-    "writeOutsideGate": 31,
+    "writeOutsideGate": 30,
     "privateExportLocked": 1,
-    "remainingWrites": 35,
-    "remainingNonReadRoutes": 36,
+    "remainingWrites": 34,
+    "remainingNonReadRoutes": 35,
     "destructiveContractTags": 11,
     "confirmationRequiredContractTags": 12
   },
   "categoryCounts": {
     "protected-read": 21,
-    "write-outside-exact-gate": 31,
+    "write-outside-exact-gate": 30,
     "fixture-qualified-exact-plan": 4,
     "private-export-locked": 1,
-    "exact-live-owner-canary": 4
+    "exact-live-owner-canary": 5
   },
   "syntheticCI": {
     "run": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725",
@@ -50,13 +50,16 @@
     "corrected local stdio stage proof has 61/21/0/40, 3 live native Project view metadata reads and 2 matching views, not active tunnel deployment",
     "Dot proposal forwarding is not native Dot write authorization: two exact mutations were decided through separate Safari owner passkeys; independent native Dot authorization has not been demonstrated.",
     "Actual deployed Dot protected-read 21/21 applies only to runtime 38869f5; it includes diagnostic/offline design success and does not establish current candidate deployment or any other client acceptance.",
-    "Live draft conversion was exact isolated owner-local only; direct client proposal, explicit live denial/replay, general gate deployment and authorization not established. Earlier failed preparations created no proposal or mutation; offline denial/expiry/replay/uncertain fixtures remain distinct."
+    "Live draft conversion was exact isolated owner-local only; direct client proposal, explicit live denial/replay, general gate deployment and authorization not established. Earlier failed preparations created no proposal or mutation; offline denial/expiry/replay/uncertain fixtures remain distinct.",
+    "Live saved-view rename was exact isolated nondefault title-only owner-local; no layout/filter/sort/group/visible-field mutation or direct client proposal, explicit live denial/replay, general gate deployment or native connector authorization established.",
+    "Unassigned label creation is fixture-qualified on a source-only audited candidate based on 20ff6a2, not live or deployed; default production gh_label_ensure remains locked."
   ],
   "isolation": {
     "previousProductionScratch": "Organization GitHub App issue-event subscriptions and external polling incomplete; cannot generalize isolation.",
-    "dedicatedQualification": "Private separate qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported the exact membership and native conversion canaries only. New scope/event types require fresh evidence.",
+    "dedicatedQualification": "Separate private qualification organization/repository/project, no installed apps or organization webhooks, classic PATs blocked, OAuth access restricted, sole owner and exact fine-grained token. Distinct event-specific isolation supported exact membership, native draft conversion and saved-view title-only rename only. New scope/event types require fresh evidence.",
     "membershipReceiptSHA256": "4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838",
-    "conversionReceiptSHA256": "2bc1375ad8646bb43d65a0fb28dd347a29bbfe348d2eb2865058a708cd7761c5"
+    "conversionReceiptSHA256": "2bc1375ad8646bb43d65a0fb28dd347a29bbfe348d2eb2865058a708cd7761c5",
+    "viewRenameReceiptSHA256": "32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258"
   },
   "tools": [
     {
@@ -481,14 +484,14 @@
     },
     {
       "name": "gh_label_ensure",
-      "category": "write-outside-exact-gate",
+      "category": "fixture-qualified-exact-plan",
       "contractMetadata": {
         "destructive": false,
         "confirmationRequired": false
       },
-      "exactGate": "locked",
+      "exactGate": "isolated-branded-label-plan-fixture-only-production-locked",
       "liveOwnerCanary": null,
-      "remainingGate": "Fixture coverage varies; no actual exact-action route accepted; require operation-specific authoritative readback, isolation, exact gate, one-shot native receipt and signed qualification.",
+      "remainingGate": "Independent offline source candidate verifies one exact new unassigned label only; default production gate still refuses gh_label_ensure. Requires fresh event-specific private isolation, explicitly enabled audited owner-only scope, user passkey, one native creation and independent readback. No existing label edits, assignment, arbitrary labels, or connector deployment.",
       "surfaceProof": {
         "codeModeCI": {
           "discovered": true,
@@ -2780,14 +2783,21 @@
     },
     {
       "name": "gh_project_view_edit",
-      "category": "fixture-qualified-exact-plan",
+      "category": "exact-live-owner-canary",
       "contractMetadata": {
         "destructive": false,
         "confirmationRequired": false
       },
-      "exactGate": "existing-routine-gate-fixture-only",
-      "liveOwnerCanary": null,
-      "remainingGate": "Exact title-only view rename owner host candidate, mutually exclusive configured mode; other view changes unqualified. Separate fresh owner approval and isolated readback, not automatic deployment.",
+      "exactGate": "narrow-audited-isolated-owner-title-only",
+      "liveOwnerCanary": {
+        "scope": "Only exact title rename of one nondefault disposable saved view; peer view, table layout, blank filter, ordered visible columns, existing two Todo project items and six workflows unchanged. Not broader view edit parity.",
+        "surface": "Owner-local private Safari, not Dot/ChatGPT/Codex connector",
+        "evidence": "Sanitized exact receipt SHA verified; 01:56–01:57 UTC independent UI confirmed exact title rename; durable journal increased from two verified intents to three. Earlier precheck refused before proposal/token; fresh v2 owner passkey and resume-only activation.",
+        "receiptPath": "docs/acceptance/saved-view-title-rename-live-owner-acceptance-2026-12-26.md",
+        "receiptSHA256": "32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258",
+        "liveDenialReplayEvidenced": false
+      },
+      "remainingGate": "Qualify additional view targets, all non-title view edits and each independent connector/client; fresh event-specific isolation, exact owner approval and independent readback required. No deployment, general enablement, or automatic retry.",
       "surfaceProof": {
         "codeModeCI": {
           "discovered": true,
@@ -2805,10 +2815,10 @@
           "liveReadRuntimeCommit": null
         },
         "ownerLocalPrivate": {
-          "liveOwnerDecisionVerified": false,
-          "independentLocalProposalPathVerified": false,
-          "note": null,
-          "liveMutationVerifiedViaIndependentLocalProposal": false
+          "liveOwnerDecisionVerified": true,
+          "independentLocalProposalPathVerified": true,
+          "note": "Owner-local private Safari, exact audited saved-view title rename only; not Dot/ChatGPT/Codex or production connector",
+          "liveMutationVerifiedViaIndependentLocalProposal": true
         },
         "correctedLocalStdio": {
           "discovered": true,
@@ -3751,5 +3761,25 @@
     "destructiveLocked": true,
     "receiptPath": "docs/acceptance/dot-deployed-read-acceptance-2026-12-26.md",
     "receiptSHA256": "47f919d206e92d54a7afc13c92c957ea1591fdeabff15eff8b634046d5789c96"
+  },
+  "latestVerifiedDraftCI": {
+    "commit": "20ff6a2fd7c35067f79d61c82990986fd2af1675",
+    "status": "all four workflows and six jobs passed; before label source candidate",
+    "runs": [
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963586",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963610",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963588",
+      "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963616"
+    ],
+    "workerJob": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963616/job/160390324206",
+    "receipt": {
+      "outcome": "passed",
+      "discovery": 61,
+      "readReceipts": 21,
+      "inertProposalReceipts": 7,
+      "blockedReceipts": 33,
+      "egressBlocked": true,
+      "quotaEnforced": true
+    }
   }
 }

@@ -13,6 +13,7 @@ import {createFixedViewRenameWriter} from './view-rename-plan.mjs';
 import {isAuditedViewRenameCapability} from './audited-view-rename-host.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
+import {isAuditedLabelBinding} from './audited-label-host.mjs';
 import {isAuditedIsolatedConversionBinding} from './audited-draft-conversion-host.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
 const cspHash=s=>createHash('sha256').update(s).digest('base64');
@@ -23,7 +24,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0&&s.length<=1024;
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(hash(a),hash(b));
 async function body(req){let size=0,buf=[];for await(const x of req){size+=Buffer.byteLength(x);if(size>32768)throw Error('body too large');buf.push(Buffer.from(x));}const v=JSON.parse(Buffer.concat(buf).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('bad body');return v;}
 const json=(res,status,v)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(v));};
-export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,isolatedConversionPlan,viewRenamePlan,viewRenameTarget,viewRenameBackend,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
+export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,isolatedConversionPlan,isolatedLabelPlan,viewRenamePlan,viewRenameTarget,viewRenameBackend,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||origin!==u.origin||!u.hostname.endsWith('.ts.net')||![ownerLogin,principal,audience,connectorHost,connectorSecret,grant].every(nonempty)||!(/^[A-Za-z0-9_-]{43}$/.test(connectorSecret))||!(/^[A-Za-z0-9_-]{32}$/.test(grant)))throw Error('explicit private connector and per-launch enrollment grant required');
  if(![credentialStore?.getCredential,credentialStore?.commitCounter,credentialStore?.storeCredential].every(x=>typeof x==='function'))throw Error('durable operator store required');
@@ -43,7 +44,8 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
    renameDisplay.oldName.toLowerCase()===renameDisplay.newName.toLowerCase()))
   throw Error('exclusive fixed nondefault title-only view rename mode required');
  if(isolatedConversionPlan&&(!isAuditedIsolatedConversionBinding(isolatedConversionPlan,writeOnce,journal)||target||draftCreationPlan||membershipAddPlan||renameMode))throw Error('exclusive audited isolated conversion required');
- if((!target&&!draftCreationPlan&&!membershipAddPlan&&!renameMode&&!isolatedConversionPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
+ if(isolatedLabelPlan&&(!isAuditedLabelBinding(isolatedLabelPlan,writeOnce,journal)||target||draftCreationPlan||membershipAddPlan||renameMode||isolatedConversionPlan))throw Error('exclusive audited isolated label required');
+ if((!target&&!draftCreationPlan&&!membershipAddPlan&&!renameMode&&!isolatedConversionPlan&&!isolatedLabelPlan)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
  if(membershipAddPlan&&(membershipAddPlan.operation!=='gh_project_item_add'||!(/^[a-f0-9]{64}$/.test(membershipAddPlan.intentKey))||![membershipAddPlan.validate,membershipAddPlan.read,membershipAddPlan.decodeAcknowledgement,membershipAddPlan.confirmAcknowledgement].every(f=>typeof f==='function')))throw Error('trusted fixed membership plan required');
  const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
@@ -59,6 +61,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
   },bridge:createStatusApprovalBridge({...bridgeConfig,target,readCurrent:createCanaryStatusReader({target,callRead})})});
  }
  if(draftCreationPlan)entries.push({operation:'gh_project_item_create',validate:(name,raw)=>draftCreationPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:draftCreationPlan})});
+ if(isolatedLabelPlan)entries.push({operation:'gh_label_ensure',validate:(name,raw)=>isolatedLabelPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:isolatedLabelPlan,enableIsolatedLabel:true})});
  if(isolatedConversionPlan)entries.push({operation:'gh_project_draft_convert',validate:(name,raw)=>isolatedConversionPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:isolatedConversionPlan,enableIsolatedConversion:true})});
  if(membershipAddPlan)entries.push({operation:'gh_project_item_add',validate:(name,raw)=>membershipAddPlan.validate(name,raw),bridge:createPlannedApprovalBridge({...bridgeConfig,plan:membershipAddPlan})});
  if(renameMode){
@@ -75,7 +78,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
   entries.push({operation:'gh_project_view_edit',validate,bridge:createPlannedApprovalBridge({...bridgeConfig,plan:viewRenamePlan})});
  }
  const bridge=createApprovalDispatcher({entries,origin,now,maxPending:1});
- const scope=isolatedConversionPlan?'one exact isolated draft issue conversion':renameMode?'one fixed exact nondefault Project view title rename':membershipAddPlan?(entries.length===1?'one fixed exact project membership addition':entries.length+' fixed canaries, one pending review at a time'):target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition';
+ const scope=isolatedLabelPlan?'one exact isolated unassigned repository label creation':isolatedConversionPlan?'one exact isolated draft issue conversion':renameMode?'one fixed exact nondefault Project view title rename':membershipAddPlan?(entries.length===1?'one fixed exact project membership addition':entries.length+' fixed canaries, one pending review at a time'):target&&draftCreationPlan?'two fixed canaries, one pending review at a time':draftCreationPlan?'one fixed exact draft issue creation':'one fixed disposable status transition';
  let consumed=false,attempts=0,latest=null,diagnostic='NOT_STARTED';const expiry=now()+300000;
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},

@@ -7,13 +7,15 @@
 | Classification | Count | Evidence / remaining gate |
 |---|---:|---|
 | Protected read routes | 21 | Synthetic 21/21. Corrected local standard-input/output reader separately verified three actual native metadata reads and both complete canary views. Actual deployed Dot 21/21 also verified at 38869f5; no blanket per-client or candidate-head claim. |
-| Narrow live owner operation canaries | 4 | Exact status, exact draft creation, exact membership addition and exact draft conversion. Only the first two used Dot connector proposals. Membership and conversion used owner-local private Safari only. |
-| Additional exact-gate fixture operations | 4 | Draft title, anchored item move, view creation and title-only view edit. No live acceptance. |
-| Other write operations outside exact runtime gate | 31 | Four policy candidates, one conditional preview/apply operation, 11 destructive operations, 15 other locked writes. Fixture evidence varies; none is qualified live. |
+| Narrow live owner operation canaries | 5 | Exact status, native draft creation, membership addition, draft conversion and saved-view title-only rename. Only the first two used Dot connector proposals. Membership, conversion and view rename used owner-local private Safari only. |
+| Additional exact-gate fixture operations | 4 | Draft title, anchored item move, ordinary view creation and exact unassigned label creation (audited source candidate only, production locked). No live acceptance. |
+| Other write operations outside exact runtime gate | 30 | Four policy candidates, one conditional preview/apply operation, 11 destructive operations, 14 other locked writes. Fixture evidence varies; none is qualified live. |
 | Private export | 1 | Owner-only export handler fixture; ordinary connector bulk export locked. Separate actual read-only delivery and scope acceptance required. |
-| **TOTAL** | **61** | **35 remaining writes + 1 private export**, independently qualify each operation and client. |
+| **TOTAL** | **61** | **34 remaining writes + 1 private export**, independently qualify each operation and client. |
 
 The exact-head synthetic Code Mode workflow actually ran a pinned local Worker and real MCP client. Its [job log](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362725/job/160320844985) reports 61 discoveries, 21 read receipts, seven inert proposal receipts, 33 blocked receipts, egress blocked and quota enforced. [Mobile approval](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362809), [hosted container smoke](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362676) and [general CI](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51856362659) passed on the same commit. No synthetic receipt is a live mutation.
+
+The later draft [commit 20ff6a2](https://github.com/EMBLEM-NLP/gh-projects-mcp/commit/20ff6a2fd7c35067f79d61c82990986fd2af1675) independently passed all four workflows and six underlying jobs, including the [actual Worker receipt](https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51877963616/job/160390324206) with the same synthetic 61/21/7/33 and egress/quota checks. This is not deployment or live label qualification. The latest label source-only candidate remains local pending review.
 
 ## Exact live owner receipts
 
@@ -23,16 +25,17 @@ The exact-head synthetic Code Mode workflow actually ran a pinned local Worker a
 | `gh_project_item_create` | Dot connector proposal + owner Safari | Corrected distinct draft receipt canary executed exactly one draft with independently verified title/body; earlier ambiguous intent retained. Earlier conversation acceptance, not a new call here. | No arbitrary draft creation or batch conversion. |
 | `gh_project_item_add` | **Owner-local private Safari**, not client connector | First review expired without durable claim; second explicit passkey approval succeeded. 00:26 UTC independent signed-in UI showed exactly one intended membership Todo, control absent; 00:26:25 UTC journal aggregate verified=1. Sanitized receipt SHA-256 `4cbf7fd667fab24266b57446001f3a3e510ce8bc7217e304ccb38401d1f86838`. | No explicit live denial/replay evidence; fixture-only denial/replay. No independent Dot/ChatGPT/Codex/Cloudflare live membership route proof. |
 | `gh_project_draft_convert` | **Owner-local private Safari**, not client connector | Approximately 01:26 UTC exact disposable draft converted into the isolated repository issue with title/body exact, two repository-backed project items both Todo, control unchanged/off-project; journal aggregate verified=2 (prior membership plus one conversion). [Sanitized receipt](draft-conversion-live-owner-acceptance-2026-12-26.md), SHA-256 `2bc1375ad8646bb43d65a0fb28dd347a29bbfe348d2eb2865058a708cd7761c5`. | No explicit live denial or replay evidenced for conversion; offline signed fixtures cover denial/expiry/altered scope/uncertain acknowledgement/replay. Not general connector deployment. |
+| `gh_project_view_edit` | **Owner-local private Safari**, not client connector | 01:56–01:57 UTC owner passkey and independent GitHub UI verified exact disposable saved-view title rename; peer view, table layout, blank filter, ordered visible columns, two existing Todo project items and six workflows unchanged. Journal increased from two to three verified intents. [Sanitized receipt](saved-view-title-rename-live-owner-acceptance-2026-12-26.md), SHA-256 `32762c5ca7845f309c791d915f2670b63abcefd076cb19ffff239b449d471258`. | Title-only, nondefault view, isolated private scope. Earlier precheck failed before proposal/token; no explicit live denial/replay proof; offline fixtures distinct. No broader view edit parity or connector deployment. |
 
-The earlier production scratch organization has installed issue-event subscriptions and unaudited external polling. The separate private qualification organization has no installed apps/organization webhooks, classic PATs blocked, OAuth restricted, sole owner, private test scope and dedicated fine-grained credential. Distinct event-specific isolation supported the exact membership and draft conversion canaries only. Each new scope or event type still requires fresh evidence and independent readback.
+The earlier production scratch organization has installed issue-event subscriptions and unaudited external polling. The separate private qualification organization has no installed apps/organization webhooks, classic PATs blocked, OAuth restricted, sole owner, private test scope and dedicated fine-grained credential. Distinct event-specific isolation supported the exact membership, draft conversion and saved-view title-rename canaries only. Each new scope or event type still requires fresh evidence and independent readback.
 
 ## Surface acceptance
 
 | Surface | Proven | Remaining |
 |---|---|---|
 | Code Mode CI Worker | 61 synthetic receipts (21 reads, 7 inert proposals, 33 explicitly blocked). Real MCP client + pinned local Worker. | All actual client/live writes still unproven. |
-| Dot | Actual deployed Dot 21/21 protected-read tool successes at 38869f5, 01:11–01:13 UTC. Two exact connector-proposal writes with separate owner Safari approval. | Every other actual operation, including direct client proof of membership and conversion; candidate-head deployment/read acceptance and independent native Dot write authorization. |
-| Owner-local private Safari | Four independently approved owner decisions; membership and conversion each direct owner-local proposal+mutation. | Not an independent proof of every remote connector. Keep one-at-a-time and separate owner approval. |
+| Dot | Actual deployed Dot 21/21 protected-read tool successes at 38869f5, 01:11–01:13 UTC. Two exact connector-proposal writes with separate owner Safari approval. | Every other actual operation, including direct client proof of membership, conversion and view rename; candidate-head deployment/read acceptance and independent native Dot write authorization. |
+| Owner-local private Safari | Five independently approved owner decisions; membership, conversion and view rename each direct owner-local proposal+mutation. | Not an independent proof of every remote connector. Keep one-at-a-time and separate owner approval. |
 | Corrected local stdio | 61/21/0/40 protective contract; runtime/inventory diagnostics and three scoped actual view metadata reads, two complete views. | This is standalone local evidence, not active tunnel deployment or 21 actual read calls. |
 | Regular ChatGPT | Prior 61 discovery and 21 synthetic reads reported. | Independent live client reads/writes and authentication. |
 | Local Codex | Prior 61-name discovery reported. | Actual independent client calls, read and exact live write qualification. |
@@ -43,7 +46,7 @@ A [sanitized deployed Dot receipt](dot-deployed-read-acceptance-2026-12-26.md) r
 
 ## Remaining qualification order
 
-1. Draft title, anchored item move, title-only view rename, ordinary view creation: preserve all unrelated contents, fields, ordering and workflows; verify exact readback; never conflate view creation with prune, grouping, or ordered creation.
+1. Draft title, anchored item move, ordinary view creation and exact new unassigned label creation (production locked): preserve all unrelated contents, fields, ordering and workflows; verify exact readback; never conflate view creation with prune, grouping, or ordered creation. The live title-only view rename does not qualify broader editing.
 2. Other metadata/create/link/field policy candidates, conditional subissue link and remaining operations: exact gate integration and isolated acceptance one operation at a time. Destructive, permission, lifecycle, workflow and browser-only changes stay locked.
 3. Independently qualify each intended client surface. One successful owner-local canary cannot stand in for a client-proposal receipt.
 
@@ -62,7 +65,7 @@ Legend: **read** = protected read forwarding; **live** = narrow exact owner cana
 | `gh_issue_edit` | write-outside-exact-gate | blocked | Not evidenced |
 | `gh_issue_inspect` | protected-read | read | Not evidenced |
 | `gh_issue_list` | protected-read | read | Not evidenced |
-| `gh_label_ensure` | write-outside-exact-gate | blocked | Not evidenced |
+| `gh_label_ensure` | fixture-qualified-exact-plan | blocked | Not evidenced; default production locked |
 | `gh_pr_create` | write-outside-exact-gate | blocked | Not evidenced |
 | `gh_pr_list` | protected-read | read | Not evidenced |
 | `gh_pr_merge` | write-outside-exact-gate | blocked | Not evidenced |
@@ -100,7 +103,7 @@ Legend: **read** = protected read forwarding; **live** = narrow exact owner cana
 | `gh_project_view_create` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
 | `gh_project_view_create_ordered` | write-outside-exact-gate | blocked | Not evidenced |
 | `gh_project_view_delete` | write-outside-exact-gate | blocked | Not evidenced |
-| `gh_project_view_edit` | fixture-qualified-exact-plan | inert-proposal | Not evidenced |
+| `gh_project_view_edit` | exact-live-owner-canary | inert-proposal | Owner-local private Safari, title-only, not Dot/ChatGPT/Codex connector |
 | `gh_project_views_list` | protected-read | read | Not evidenced |
 | `gh_project_workflow_autoadd_configure` | write-outside-exact-gate | blocked | Not evidenced |
 | `gh_project_workflow_delete` | write-outside-exact-gate | blocked | Not evidenced |
@@ -119,4 +122,4 @@ Legend: **read** = protected read forwarding; **live** = narrow exact owner cana
 
 False proof flags in the companion manifest mean this evidence register does not establish that independent capability; they do not mean a future capability is impossible. Discovery and fixture acceptance are not live authorization.
 
-**Dot authorization clarification:** The two Dot-proposed exact canaries (status edit and native draft issue creation) were executed only after separate owner Safari passkey approval. The Dot proposal-forwarding step does not prove authenticated individual Dot identity or independent native Dot write authorization. Membership and conversion remain owner-local, not Dot connector writes.
+**Dot authorization clarification:** The two Dot-proposed exact canaries (status edit and native draft issue creation) were executed only after separate owner Safari passkey approval. The Dot proposal-forwarding step does not prove authenticated individual Dot identity or independent native Dot write authorization. Membership, conversion and view rename remain owner-local, not Dot connector writes.

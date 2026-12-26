@@ -20,7 +20,8 @@ try{
    if(operation==='gh_project_item_add'&&present(x.title)&&present(x.url)){
     const kind=/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/.test(x.url)?'issue':/^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/.test(x.url)?'pull request':'project item';
     detail='Add existing '+kind+': '+x.title+' ('+x.url+')';
-   }else if(operation==='gh_project_draft_convert'&&present(x.title)&&present(x.destination))detail='Convert one draft issue: '+x.title+' → '+x.destination;
+   }else if(operation==='gh_label_ensure'&&present(x.newLabel?.name)&&present(x.repository))detail='Create one unassigned label: '+x.newLabel.name+' in '+x.repository;
+   else if(operation==='gh_project_draft_convert'&&present(x.title)&&present(x.destination))detail='Convert one draft issue: '+x.title+' → '+x.destination;
    else if(operation==='gh_project_view_edit'&&Number.isSafeInteger(x.viewNumber)&&x.viewNumber>0&&present(x.oldName)&&present(x.newName))detail='Rename saved view #'+x.viewNumber+': '+x.oldName+' → '+x.newName;
    else if(operation==='gh_project_item_create'&&present(x.newDraft))detail='Create draft issue: '+x.newDraft;
    else if(operation==='gh_project_draft_edit'&&present(x.requestedTitle))detail='Edit draft title: '+x.requestedTitle;
