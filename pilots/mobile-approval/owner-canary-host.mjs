@@ -18,6 +18,7 @@ import {createFixedViewRenameWriter} from './view-rename-plan.mjs';
 import {isAuditedViewRenameCapability} from './audited-view-rename-host.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
+import {createExactReviewProgress} from './exact-review-progress.mjs';
 import {isAuditedLabelBinding} from './audited-label-host.mjs';
 import {isAuditedIsolatedConversionBinding} from './audited-draft-conversion-host.mjs';
 const page=readFileSync(new URL('./owner-canary.html',import.meta.url),'utf8');
@@ -29,7 +30,7 @@ const nonempty=s=>typeof s==='string'&&s.length>0&&s.length<=1024;
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(hash(a),hash(b));
 async function body(req){let size=0,buf=[];for await(const x of req){size+=Buffer.byteLength(x);if(size>32768)throw Error('body too large');buf.push(Buffer.from(x));}const v=JSON.parse(Buffer.concat(buf).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('bad body');return v;}
 const json=(res,status,v)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.end(JSON.stringify(v));};
-export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,isolatedConversionPlan,isolatedLabelPlan,viewRenamePlan,viewRenameTarget,viewRenameBackend,ownerLocalDatePlans,isolatedLabelAssignmentPlan,credentialStore,journal,callRead,writeOnce,now=Date.now}={}){
+export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,connectorHost,connectorSecret,grant,target,draftCreationPlan,membershipAddPlan,isolatedConversionPlan,isolatedLabelPlan,viewRenamePlan,viewRenameTarget,viewRenameBackend,ownerLocalDatePlans,isolatedLabelAssignmentPlan,credentialStore,journal,callRead,writeOnce,now=Date.now,enableExactReviewProgress=false}={}){
  const u=new URL(origin);
  if(u.protocol!=='https:'||origin!==u.origin||!u.hostname.endsWith('.ts.net')||![ownerLogin,principal,audience,connectorHost,connectorSecret,grant].every(nonempty)||!(/^[A-Za-z0-9_-]{43}$/.test(connectorSecret))||!(/^[A-Za-z0-9_-]{32}$/.test(grant)))throw Error('explicit private connector and per-launch enrollment grant required');
  if(![credentialStore?.getCredential,credentialStore?.commitCounter,credentialStore?.storeCredential].every(x=>typeof x==='function'))throw Error('durable operator store required');
@@ -39,6 +40,9 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const ownerRequest=req=>loopback(req.socket?.remoteAddress)&&req.headers.host===u.host&&req.headers['tailscale-user-login']===ownerLogin?ctx:null;
  const ownerLocalDateMode=ownerLocalDatePlans!==undefined,assignmentMode=isolatedLabelAssignmentPlan!==undefined;
  const ownerLocalMode=ownerLocalDateMode||assignmentMode;
+ // Source-stage, owner-local only. No launcher enables this by default.
+ if(typeof enableExactReviewProgress!=='boolean'||enableExactReviewProgress&&!ownerLocalMode)throw Error('exclusive owner-local progress prototype required');
+ const reviewProgress=enableExactReviewProgress?createExactReviewProgress({now}):undefined;
  // Explicit, bounded, independent owner-local DATE pilot only. Do not combine
  // legacy connector-enabled canaries or expose generic connector proposals.
  if(ownerLocalDateMode&&(assignmentMode||!Array.isArray(ownerLocalDatePlans)||ownerLocalDatePlans.length<1||ownerLocalDatePlans.length>2||
@@ -63,7 +67,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  if(isolatedLabelPlan&&(!isAuditedLabelBinding(isolatedLabelPlan,writeOnce,journal)||target||draftCreationPlan||membershipAddPlan||renameMode||isolatedConversionPlan))throw Error('exclusive audited isolated label required');
  if((!target&&!draftCreationPlan&&!membershipAddPlan&&!renameMode&&!isolatedConversionPlan&&!isolatedLabelPlan&&!ownerLocalMode)||(draftCreationPlan&&draftCreationPlan.operation!=='gh_project_item_create'))throw Error('trusted fixed canary mode required');
  if(membershipAddPlan&&(membershipAddPlan.operation!=='gh_project_item_add'||!(/^[a-f0-9]{64}$/.test(membershipAddPlan.intentKey))||![membershipAddPlan.validate,membershipAddPlan.read,membershipAddPlan.decodeAcknowledgement,membershipAddPlan.confirmAcknowledgement].every(f=>typeof f==='function')))throw Error('trusted fixed membership plan required');
- const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,
+ const bridgeConfig={origin,rpID:u.hostname,principal,audience,journal,now,ttlMs:180000,reviewProgress,
   authenticateCaller:async s=>s===connectorSession?ctx:null,authenticateOperator:async s=>s===ctx?ctx:null,
   getCredential:c=>credentialStore.getCredential(c),commitCounter:(c,id,old,next)=>credentialStore.commitCounter(c,id,old,next),
   generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce:renameMode?createFixedViewRenameWriter({plan:viewRenamePlan,target:viewRenameTarget,backend:viewRenameBackend}):writeOnce};
@@ -111,7 +115,7 @@ export function createOwnerCanaryHost({origin,ownerLogin,principal,audience,conn
  const enrollment=createPasskeyEnrollment({origin,rpID:u.hostname,now,generateRegistrationOptions,verifyRegistrationResponse,
   authorizeEnrollment:async(c,g,phase)=>{if(c!==ctx||consumed||now()>=expiry||!equal(g,grant)||await credentialStore.getCredential(c))return false;if(phase==='consume')consumed=true;return true;},
   storeCredential:(c,v)=>credentialStore.storeCredential(c,v)});
- const review=createOperatorReviewHandler({origin,workflow:bridge,authenticateOperator:async req=>ownerRequest(req),onDiagnostic:code=>{diagnostic=code;}});
+ const review=createOperatorReviewHandler({origin,workflow:bridge,reviewProgress,authenticateOperator:async req=>ownerRequest(req),onDiagnostic:code=>{diagnostic=code;}});
  const operator=async(req,res)=>{
   if(!ownerRequest(req))return json(res,403,{error:'Owner-only private service'});
   if(req.method==='GET'&&req.url==='/'){res.statusCode=200;for(const [k,v] of Object.entries({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':csp,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'publickey-credentials-create=(self), publickey-credentials-get=(self)'}))res.setHeader(k,v);return res.end(page);}

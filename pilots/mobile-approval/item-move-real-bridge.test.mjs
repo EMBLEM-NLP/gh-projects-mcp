@@ -81,12 +81,12 @@ test('exact order is insufficient when any field, membership, content, or reposi
 });
 test('native acknowledgement must be complete, unique, matching exact expected order and independent readback',async()=>{
  const f=fixture(),p=await make(f);apply(f);
- for(const response of [raw({...ackPage(expected),pageInfo:{hasNextPage:true}}),raw({...ackPage(expected),totalCount:4}),raw(ackPage([expected[0],expected[0],expected[2]])),{ok:true}])assert.equal(decodeItemMoveAcknowledgement(response).ok,false);
+ for(const response of [raw({...ackPage(expected),pageInfo:{hasNextPage:true}}),raw({...ackPage(expected),totalCount:4}),raw(ackPage([expected[0],expected[0],expected[2]])),raw({...ackPage(expected),nodes:[{id:expected[0],unexpected:'unsafe'},...ackPage(expected.slice(1)).nodes]}),{ok:true}])assert.equal(decodeItemMoveAcknowledgement(response).ok,false);
  assert.equal((await p.confirmAcknowledgement({ack:p.decodeAcknowledgement(raw(ackPage(prior))),delay:async()=>{}})).verified,false);
  f.backing.items.reverse();assert.equal((await p.confirmAcknowledgement({ack:p.decodeAcknowledgement(raw(ackPage(expected))),delay:async()=>{}})).verified,false);
 });
 const origin='https://fixture.invalid',rpID='fixture.invalid',principal='fixture-owner',audience='fixture-audience',ctx={principal,audience},sha=b=>createHash('sha256').update(b).digest();
-for(const kind of ['verified','lost','mismatch'])test('real signed WebAuthn, actual reader/writer, one durable native mutation: '+kind,async t=>{
+for(const kind of ['verified','lost','mismatch','malformed-errors','expired-during-read'])test('real signed WebAuthn, actual reader/writer, one durable native mutation: '+kind,async t=>{
  const f=fixture(),plan=await make(f),directory=mkdtempSync(join(tmpdir(),'move-signed-fixture-'));
  let journal=openCanaryJournal(directory),counter=0,calls=0,now=1000;
  t.after(()=>{journal.close();rmSync(directory,{recursive:true,force:true});});
@@ -95,12 +95,12 @@ for(const kind of ['verified','lost','mismatch'])test('real signed WebAuthn, act
  const backend={gql:async(q,...flags)=>{
   assert.equal(await journal.state(plan.intentKey),'claimed');assert.equal(q,MOVE_MUTATION);assert.deepEqual(flags,['-f','project='+target.projectId,'-f','item='+fixedTarget.itemId,'-f','anchor='+fixedTarget.afterItemId]);
   calls++;apply(f);if(kind==='lost')throw Error('lost native acknowledgement');
-  return{data:{updateProjectV2ItemPosition:{items:ackPage(kind==='mismatch'?prior:expected)}}};
+  return{data:{updateProjectV2ItemPosition:{items:ackPage(kind==='mismatch'?prior:expected)}},...(kind==='malformed-errors'?{errors:{}}:{})};
  }};
- function create(){const bridge=createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,now:()=>now,ttlMs:3000,
+ function create(){const writerPlan={...plan,read:async()=>{const proof=await plan.read();if(kind==='expired-during-read')now+=3000;return proof;}};const bridge=createPlannedApprovalBridge({origin,rpID,principal,audience,plan,journal,now:()=>now,ttlMs:3000,
   authenticateCaller:async v=>v==='caller'?ctx:null,authenticateOperator:async v=>v==='owner'?ctx:null,
   getCredential:async()=>({id,publicKey,counter}),commitCounter:async(_ctx,k,old,next)=>{if(k!==id||old!==counter)return false;counter=next;return true;},
-  generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce:createFixedItemMoveWriter({plan,target:fixedTarget,backend})});
+  generateAuthenticationOptions,verifyAuthenticationResponse,writeOnce:createFixedItemMoveWriter({plan:writerPlan,target:fixedTarget,backend})});
   return createApprovalDispatcher({entries:[{operation:op,validate:plan.validate,bridge}],origin,now:()=>now,maxPending:1});
  }
  const disp=create();
@@ -115,9 +115,16 @@ for(const kind of ['verified','lost','mismatch'])test('real signed WebAuthn, act
  // Failed assertion consumes the exact review; expiry releases dispatch capacity.
  now+=3000;r=await disp.request('caller',op,args);review=await disp.review('owner',r.id);const valid=signed(review);
  assert.equal((await disp.decide('owner',r.id,{decision:'approve',assertion:valid})).status,kind==='verified'?'executed':'uncertain');
- assert.equal(calls,1);assert.equal((await plan.read()).after,true);assert.deepEqual((await plan.read()).order,expected);
+ const expiredDuringRead=kind==='expired-during-read';assert.equal(calls,expiredDuringRead?0:1);assert.equal((await plan.read()).after,!expiredDuringRead);assert.deepEqual((await plan.read()).order,expiredDuringRead?prior:expected);
  assert.equal(await journal.state(plan.intentKey),kind==='verified'?'verified':'uncertain');
  await assert.rejects(disp.decide('owner',r.id,{decision:'approve',assertion:valid}));await assert.rejects(disp.request('caller',op,args));
  journal.close();journal=openCanaryJournal(directory);const restarted=create();
- await assert.rejects(restarted.request('caller',op,args));assert.equal(calls,1);
+ await assert.rejects(restarted.request('caller',op,args));assert.equal(calls,expiredDuringRead?0:1);
+});
+
+test('writer requires genuine host deadline before reading and rejects forged caller timestamp',async()=>{
+ const f=fixture(),plan=await make(f);let reads=0,calls=0;
+ const writer=createFixedItemMoveWriter({plan:{...plan,read:async()=>{reads++;return plan.read();}},target:fixedTarget,backend:{gql:async()=>{calls++;throw Error('must not invoke');}}});
+ for(const token of [undefined,{expiresAt:Date.now()+100000}])await assert.rejects(writer(op,args,token),/deadline expired or unavailable/);
+ assert.equal(reads,0);assert.equal(calls,0);assert.deepEqual((await plan.read()).order,prior);
 });

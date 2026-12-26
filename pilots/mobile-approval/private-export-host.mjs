@@ -43,7 +43,7 @@ export function createPrivateExportHost({enabled=false,host,dedicatedSecret,targ
  if(enabled===false)return async(_req,res)=>reply(res,404,denied('ROUTE_DISABLED'));
  const hostMatch=typeof host==='string'&&hostPattern.exec(host);
  if(enabled!==true||!hostMatch||Number(hostMatch[2])>65535||!token(dedicatedSecret)||!Number.isSafeInteger(maxInputBytes)||maxInputBytes<128||maxInputBytes>16384||typeof authorizeScope!=='function')throw Error('Explicit dedicated private export host configuration required.');
- if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(k=>!['maxRows','maxPages','maxOutputBytes','maxResponseBytes'].includes(k)))throw Error('Explicit bounded export limits required.');
+ if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(k=>!['maxRows','maxPages','maxOutputBytes','maxResponseBytes','maxDurationMs'].includes(k)))throw Error('Explicit bounded export limits required.');
  const fixedTarget=structuredClone(target);
  const expectedAuth='Bearer '+dedicatedSecret;
  // The capability is bound to this dedicated handler, not a model-visible

@@ -230,7 +230,7 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
  const ownerOrigin='https://fixture.invalid.ts.net:8445',hostname='fixture.invalid.ts.net',host=hostname+':8445',key=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),jwk=key.publicKey.export({format:'jwk'}),id=randomBytes(16).toString('base64url');
  const pub=encodeCBOR(new Map([[1,2],[3,-7],[-1,1],[-2,new Uint8Array(Buffer.from(jwk.x,'base64url'))],[-3,new Uint8Array(Buffer.from(jwk.y,'base64url'))]]));
  await credentialStore.storeCredential(context,{id,publicKey:pub,counter:0,transports:[]});
- const cfg={origin:ownerOrigin,ownerLogin:'fixture-owner',principal:context.principal,audience:context.audience,connectorHost:'local-only',connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),journal,credentialStore,now:()=>clock,ownerLocalDatePlans:plans};
+ const cfg={origin:ownerOrigin,ownerLogin:'fixture-owner',principal:context.principal,audience:context.audience,connectorHost:'local-only',connectorSecret:'X'.repeat(43),grant:'Y'.repeat(32),journal,credentialStore,now:()=>clock,ownerLocalDatePlans:plans,enableExactReviewProgress:true};
  assert.throws(()=>createOwnerCanaryHost({...cfg,ownerLocalDatePlans:[{datePlan:{...plans[0].datePlan},writeOnce:plans[0].writeOnce}]}),/exclusive/);
  assert.throws(()=>createOwnerCanaryHost({...cfg,ownerLocalDatePlans:[plans[0],plans[0]]}),/exclusive/);
  assert.throws(()=>createOwnerCanaryHost({...cfg,writeOnce:async()=>{}}),/exclusive/);
@@ -247,19 +247,20 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
  assert.equal((await call('operator','/api/canary/prepare',{action:'date-1'},{origin:'https://other.invalid'})).code,403);
  assert.equal((await call('operator','/api/canary/prepare',{action:'date-1',arguments:args})).code,409);
  const prepare=async action=>{const r=await call('operator','/api/canary/prepare',{action});assert.equal(r.code,200);return r.data;};
- let r=await prepare('date-1');assert.equal(r.mutated,false);state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,r.approvalUrl);
+ let r=await prepare('date-1');assert.equal(r.mutated,false);assert.equal((await call('operator','/api/operator/review/'+r.id+'/progress')).data.stage,'prepared');state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,r.approvalUrl);
  assert.equal((await call('operator','/api/canary/prepare',{action:'date-2'})).code,409);
- assert.equal((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'deny'})).data.status,'denied');
+ assert.equal((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'deny'})).data.status,'denied');assert.equal((await call('operator','/api/operator/review/'+r.id+'/progress')).data.stage,'denied');
  assert.equal(first.writes,0);assert.equal(second.writes,0);
  r=await prepare('date-1');const stale=await signed((await call('operator','/api/operator/review/'+r.id)).data);
  clock+=180001;
- assert.notEqual((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:stale})).code,200);
+ assert.notEqual((await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:stale})).code,200);assert.equal((await call('operator','/api/operator/review/'+r.id+'/progress')).data.stage,'expired');
  assert.equal(first.writes,0);
  r=await prepare('date-1');let review=(await call('operator','/api/operator/review/'+r.id)).data;
  assert.equal(review.display.dateFieldName,'Implemented');assert.equal(review.display.newDate,t.date);
  if(outcome==='uncertain')first.mode='lost';
  const receipt=(await call('operator','/api/operator/review/'+r.id+'/decision',{decision:'approve',assertion:await signed(review)})).data;
  assert.equal(receipt.status,outcome==='verified'?'executed':'uncertain');
+ const exactProgress=(await call('operator','/api/operator/review/'+r.id+'/progress')).data;assert.equal(exactProgress.stage,outcome);assert.equal(exactProgress.terminal,true);
  assert.equal(first.writes,1);assert.equal(second.writes,0);
  state=(await call('operator','/api/canary/status')).data;assert.equal(state.pending,null);assert.equal(state.configuredActions[0].intentState,outcome);
  if(outcome==='uncertain'){
@@ -291,7 +292,7 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
  let tabClock=clock,seq=0;class TabDate extends Date{static now(){return tabClock;}}
  function tab(ids,fetch,pathname){
   const els=Object.fromEntries(ids.map(k=>[k,element()])),events={},timers=new Map();
-  const context={document:{getElementById:k=>els[k],createElement:element},location:{origin:ownerOrigin,hash:'',pathname},window:{isSecureContext:true,PublicKeyCredential:true,addEventListener(n,f){events[n]=f}},Date:TabDate,URL,Uint8Array,atob,btoa,setTimeout(fn){timers.set(++seq,fn);return seq},clearTimeout(k){timers.delete(k)},fetch};
+  const context={document:{getElementById:k=>els[k],createElement:element,addEventListener(n,f){events['document:'+n]=f}},location:{origin:ownerOrigin,hash:'',pathname},window:{isSecureContext:true,PublicKeyCredential:true,addEventListener(n,f){events[n]=f}},Date:TabDate,URL,Uint8Array,atob,btoa,AbortController,setTimeout(fn){timers.set(++seq,fn);return seq},clearTimeout(k){timers.delete(k)},fetch};
   return {els,context,events,tick(ms){tabClock+=ms;const due=[...timers.values()];timers.clear();for(const fn of due)fn();}};
  }
  const requestsA=[],requestsB=[];
@@ -306,7 +307,7 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
   if(opts.method==='POST'){settled(res);await responseHold;}
   return{ok:res.code===200,json:async()=>res.data};
  };
- const tabB=tab(['details','status','summary','approve','deny','clock','recover','recovery'],fetchReview,'/approval/'+pendingB);
+ const tabB=tab(['details','status','summary','approve','deny','clock','recover','recovery','server-progress'],fetchReview,'/approval/'+pendingB);
  const sig=await signed(review),bytes=s=>Uint8Array.from(Buffer.from(s,'base64url')).buffer;
  tabB.context.navigator={credentials:{get:async()=>({type:'public-key',id:sig.id,rawId:bytes(sig.rawId),getClientExtensionResults:()=>({}),response:{clientDataJSON:bytes(sig.response.clientDataJSON),authenticatorData:bytes(sig.response.authenticatorData),signature:bytes(sig.response.signature),userHandle:null}})}};
  await vm.runInNewContext('(async()=>{'+reviewCode+'})()',tabB.context);
@@ -319,10 +320,10 @@ for(const outcome of ['verified','uncertain'])test('actual owner-local host two 
   assert.match(tabB.els.status.textContent,/waiting for server-confirmed result/);tabB.tick(8000);assert.match(tabB.els.clock.textContent,/Submitted 8s ago/);
   tabA.events.pagehide({persisted:true});tabA.events.pageshow({persisted:true});assert.equal(tabA.els.pending.hidden,true);
   await tabA.els.refresh.onclick();assert.equal(tabA.els.pending.hidden,true);assert.equal(tabA.els.actionList.children.every(row=>row.children[1].disabled),true);
-  await tabB.els.recover.events.click();assert.match(tabB.els.recovery.textContent,/does not prove execution or denial/);assert.match(tabB.els.status.textContent,/waiting for server-confirmed result/);
+  await new Promise(setImmediate);await tabB.els.recover.events.click();await new Promise(setImmediate);assert.match(tabB.els['server-progress'].textContent,/Server recorded verified exact outcome after readback/);assert.match(tabB.els.status.textContent,/waiting for server-confirmed result/);assert.equal(requestsB.some(x=>x.path==='/api/canary/status'),false);
   await tabB.els.approve.events.click();await tabB.els.deny.events.click();
   // A fresh browser reload of consumed B gets a read-only refusal, not a new decision.
-  const reloaded=tab(['details','status','summary','approve','deny','clock','recover','recovery'],fetchReview,'/approval/'+pendingB);
+  const reloaded=tab(['details','status','summary','approve','deny','clock','recover','recovery','server-progress'],fetchReview,'/approval/'+pendingB);
   await vm.runInNewContext('(async()=>{'+reviewCode+'})()',reloaded.context);assert.equal(reloaded.els.approve.disabled,true);assert.match(reloaded.els.status.textContent,/Review not ready/);
   assert.equal(requestsA.some(x=>x.method==='POST'),false);assert.equal(requestsB.filter(x=>x.method==='POST').length,1);
  }finally{releaseResponse();await inFlight;}

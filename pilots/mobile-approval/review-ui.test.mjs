@@ -5,13 +5,14 @@ import {test} from 'node:test';
 const HTML=readFileSync(new URL('./review.html',import.meta.url),'utf8');
 const script=HTML.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const id='00000000-0000-4000-8000-000000000000';
-async function fixture({secure=true,expiry=2000,fail='none',receipt='executed',expireAfterPasskey=false,display,operation='fixture',args={value:'example'},postGate,passkeyGate,ownerStatus={pending:null,diagnostic:'DECISION_EXECUTED'}}={}){
- let now=1000; const calls=[];const events={},timers=new Map();let timerId=0;const els=Object.fromEntries(['details','status','summary','approve','deny','clock','recover','recovery'].map(k=>[k,{textContent:'',disabled:true,addEventListener(n,fn){events[k]=fn}}]));
+async function fixture({secure=true,expiry=2000,fail='none',receipt='executed',expireAfterPasskey=false,display,operation='fixture',args={value:'example'},postGate,passkeyGate,ownerStatus={pending:null,diagnostic:'DECISION_EXECUTED'},progressAvailable=false,progressResponses=[],reviewId=id}={}){
+ let now=1000,mono=0,progressCalls=0; const calls=[];const events={},timers=new Map();let timerId=0;const els=Object.fromEntries(['details','status','summary','approve','deny','clock','recover','recovery','server-progress'].map(k=>[k,{textContent:'',disabled:true,addEventListener(n,fn){events[k]=fn}}]));
  const bytes=new Uint8Array([1]).buffer;const credential={type:'public-key',id:'AQ',rawId:bytes,getClientExtensionResults:()=>({}),response:{clientDataJSON:bytes,authenticatorData:bytes,signature:bytes,userHandle:null}};
  class FakeDate extends Date {static now(){return now;}}
- const context={document:{getElementById:k=>els[k]},location:{origin:'https://fixture.example.ts.net:8444',pathname:'/approval/'+id},window:{isSecureContext:secure,PublicKeyCredential:true},Date:FakeDate,setTimeout(fn){timers.set(++timerId,fn);return timerId},clearTimeout(n){timers.delete(n)},URL,Uint8Array,atob,btoa,navigator:{credentials:{get:async({publicKey})=>{assert.equal(publicKey.userVerification,'required');if(fail==='passkey')throw Error('SECRET vendor diagnostic');if(passkeyGate)await passkeyGate;if(expireAfterPasskey)now=3000;return credential}}},fetch:async(path,options)=>{calls.push({path,options});if(path==='/api/canary/status'){if(ownerStatus===null)throw Error('SECRET owner diagnostic');return {ok:true,json:async()=>ownerStatus};}if(options.method==='POST'){if(postGate)await postGate;if(fail==='network')throw Error('SECRET network diagnostic');return {ok:fail!=='http',json:async()=>({status:receipt})};}return {ok:fail!=='load',json:async()=>({name:operation,arguments:args,display,expiresAt:expiry,options:{challenge:'AQ',allowCredentials:[{id:'AQ'}]}})};}};
+ const location={origin:'https://fixture.example.ts.net:8444',pathname:'/approval/'+id},document={getElementById:k=>els[k],hidden:false,addEventListener(n,fn){events['document:'+n]=fn}};
+ const context={document,location,window:{isSecureContext:secure,PublicKeyCredential:true,addEventListener(n,fn){events['window:'+n]=fn}},Date:FakeDate,performance:{now:()=>mono},setTimeout(fn,delay=0){timers.set(++timerId,{fn,due:mono+delay});return timerId},clearTimeout(n){timers.delete(n)},AbortController,URL,Uint8Array,atob,btoa,navigator:{credentials:{get:async({publicKey})=>{assert.equal(publicKey.userVerification,'required');if(fail==='passkey')throw Error('SECRET vendor diagnostic');if(passkeyGate)await passkeyGate;if(expireAfterPasskey)now=3000;return credential}}},fetch:async(path,options)=>{calls.push({path,options});if(path==='/api/operator/review/'+id+'/progress'){const x=progressResponses[Math.min(progressCalls++,progressResponses.length-1)];if(typeof x==='function')return await x(options);if(x===null||x===undefined)return {ok:false};return{ok:true,json:async()=>x};}if(path==='/api/canary/status'){if(ownerStatus===null)throw Error('SECRET owner diagnostic');return {ok:true,json:async()=>ownerStatus};}if(options.method==='POST'){if(postGate)await postGate;if(fail==='network')throw Error('SECRET network diagnostic');return {ok:fail!=='http',json:async()=>({status:receipt})};}return {ok:fail!=='load',json:async()=>({id:reviewId,progressAvailable,name:operation,arguments:args,display,expiresAt:expiry,options:{challenge:'AQ',allowCredentials:[{id:'AQ'}]}})};}};
  await vm.runInNewContext('(async()=>{'+script+'})()',context);
- return {els,events,calls,advance(ms){now+=ms;const due=[...timers.values()];timers.clear();for(const fn of due)fn();}};
+ return {els,events,calls,location,document,advance(ms){now+=ms;mono+=Math.max(0,ms);const due=[...timers.entries()].filter(([,v])=>v.due<=mono);for(const [k,v] of due)if(timers.delete(k))v.fn();}};
 }
 const scenarios=[
  ['insecure page', {secure:false},null,/Review not ready/,0],
@@ -112,4 +113,85 @@ test('actual exact label assignment review headline and full identity without ac
  assert.deepEqual(JSON.parse(f.els.details.textContent).arguments,args);assert.equal(f.calls.length,1);assert.equal(f.els.approve.disabled,false);
  const bad=await fixture({operation:'gh_issue_edit',display,args:{...args,number:2}});assert.match(bad.els.summary.textContent,/Review the exact action/);assert.equal(bad.calls.length,1);assert.equal(bad.els.approve.disabled,true);assert.equal(bad.els.deny.disabled,true);assert.match(bad.els.status.textContent,/Review not ready/);
  for(const variation of [{display:undefined,args},{display:{...display,label:{...label,color:'ffffff'}},args},{display,args:{...args,removeLabels:['bug']}},{display,args:{...args,repo:'other'}}]){const invalid=await fixture({operation:'gh_issue_edit',...variation});assert.equal(invalid.calls.length,1);assert.equal(invalid.els.approve.disabled,true);assert.match(invalid.els.status.textContent,/Review not ready/);}
+});
+
+
+const progressPath='/api/operator/review/'+id+'/progress';
+const progressRow=(stage,sequence,observedAt=1000,expiry=6000,overrides={})=>({id,stage,sequence,observedAt,expiresAt:expiry,terminal:['verified','uncertain','denied','unconfirmed','expired'].includes(stage),...overrides});
+const flush=()=>new Promise(setImmediate);
+test('exact progress polling displays server stages and timestamps without changing original POST receipt or resubmitting',async()=>{
+ let release;const postGate=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[progressRow('prepared',1),progressRow('executing',5,2500),progressRow('readback',6,4000),progressRow('verified',7,5500)]});
+ assert.equal(f.calls.length,1);const pending=f.events.approve();await flush();
+ assert.match(f.els['server-progress'].textContent,/Review prepared.*1970-01-01T00:00:01.000Z/);
+ f.advance(1500);await flush();assert.match(f.els['server-progress'].textContent,/Audited writer entered.*not yet confirmed.*1970-01-01T00:00:02.500Z/);
+ f.advance(1500);await flush();assert.match(f.els['server-progress'].textContent,/Independent readback started/);
+ f.advance(1500);await flush();assert.match(f.els['server-progress'].textContent,/Server recorded verified exact outcome after readback/);
+ assert.match(f.els.status.textContent,/Submitting decision/);assert.doesNotMatch(f.els.status.textContent,/Server confirmed: approved/);
+ const before=f.calls.length;f.advance(10000);await flush();assert.equal(f.calls.length,before);
+ assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+ for(const x of f.calls.filter(x=>x.path===progressPath)){assert.equal(x.options.method,'GET');assert.equal(x.options.credentials,'same-origin');assert.equal(x.options.cache,'no-store');assert.equal(x.options.redirect,'error');assert.equal(x.options.body,undefined);}
+ release();await pending;assert.match(f.els.status.textContent,/Server confirmed: approved/);assert.equal(f.calls.length,before);
+});
+test('mismatched review/expiry, stale sequence, unknown stage, or contradictory terminal record stops all automatic checks',async()=>{
+ const badRows=[progressRow('verified',7,2500,6000,{id:'11111111-1111-4111-8111-111111111111'}),progressRow('verified',7,2500,9000),progressRow('prepared',1,2000),progressRow('arbitrary',5,2000),progressRow('verified',7,2000,6000,{terminal:false}),progressRow('denied',6,2500)];
+ for(const bad of badRows){
+  let release;const postGate=new Promise(r=>release=r);
+  const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[progressRow('executing',5,1500),bad]});
+  const pending=f.events.approve();await flush();f.advance(1500);await flush();
+  assert.match(f.els['server-progress'].textContent,/rejected because review identity or sequence did not match/);
+  const before=f.calls.length;f.advance(10000);await flush();await f.events.recover();assert.equal(f.calls.length,before);
+  assert.match(f.els.status.textContent,/Submitting/);release();await pending;assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+ }
+ const invalid=await fixture({expiry:6000,progressAvailable:true,reviewId:'wrong'});
+ assert.equal(invalid.els.approve.disabled,true);assert.equal(invalid.calls.length,1);assert.match(invalid.els.status.textContent,/Review not ready/);
+});
+test('progress unavailable stops polling but local elapsed continues, explicit exact refresh is read-only after unknown submission',async()=>{
+ let release;const postGate=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,fail:'network',progressAvailable:true,postGate,progressResponses:[null,progressRow('uncertain',7,2500)]});
+ const pending=f.events.approve();await flush();assert.match(f.els['server-progress'].textContent,/Exact progress unavailable/);
+ f.advance(4000);await flush();assert.match(f.els.clock.textContent,/Submitted 4s ago/);assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
+ release();await pending;assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);
+ await f.events.recover();assert.equal(f.calls.filter(x=>x.path===progressPath).length,2);assert.match(f.els['server-progress'].textContent,/uncertain outcome/);
+ assert.doesNotMatch(f.els.status.textContent,/Server confirmed/);assert.equal(f.calls.filter(x=>x.path==='/api/canary/status').length,0);
+ assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+});
+test('restoring a page with a pending passkey cannot enable or submit that review',async()=>{
+ let release;const gate=new Promise(r=>release=r);const f=await fixture({expiry:6000,progressAvailable:true,passkeyGate:gate});
+ const pending=f.events.approve();await flush();f.events['window:pageshow']({persisted:true});release();await pending;
+ assert.equal(f.calls.length,1);assert.equal(f.els.approve.disabled,true);assert.match(f.els.status.textContent,/No decision sent/);
+});
+test('tab hidden/restored cancels automatic exact reads, rejects late response, manual refresh only for current exact URL',async()=>{
+ let release,postRelease;const postGate=new Promise(r=>postRelease=r);const late=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[async options=>{await late;assert.equal(options.signal.aborted,true);return{ok:true,json:async()=>progressRow('verified',7,2500)};},progressRow('readback',6,3000)]});
+ const pending=f.events.approve();await flush();f.document.hidden=true;f.events['document:visibilitychange']();f.events['window:pageshow']({persisted:true});release();await flush();
+ assert.match(f.els['server-progress'].textContent,/automatic checks stopped/);assert.doesNotMatch(f.els['server-progress'].textContent,/verified exact outcome/);
+ f.document.hidden=false;f.advance(10000);await flush();assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
+ f.location.pathname='/approval/other';await f.events.recover();assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
+ f.location.pathname='/approval/'+id;await f.events.recover();assert.equal(f.calls.filter(x=>x.path===progressPath).length,2);assert.match(f.els['server-progress'].textContent,/Independent readback started/);
+ postRelease();await pending;assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+});
+test('automatic progress has finite poll budget, no post replay even when approval deadline elapsed',async()=>{
+ let release;const postGate=new Promise(r=>release=r);const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[progressRow('executing',5,1100)]});
+ const pending=f.events.approve();await flush();
+ for(let i=0;i<42;i++){f.advance(1500);await flush();}
+ assert.equal(f.calls.filter(x=>x.path===progressPath).length,40);assert.match(f.els['server-progress'].textContent,/Automatic read-only checks ended/);
+ assert.match(f.els.clock.textContent,/Submitted /);assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+ release();await pending;
+});
+
+test('hung exact progress response times out even if fetch does not honor abort, ignores its late completion',async()=>{
+ let release,postRelease;const postGate=new Promise(r=>postRelease=r),late=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[async options=>{await late;assert.equal(options.signal.aborted,true);return{ok:true,json:async()=>progressRow('verified',7,2500)};}]});
+ const pending=f.events.approve();await flush();f.advance(5000);await flush();
+ assert.match(f.els['server-progress'].textContent,/Exact progress unavailable/);assert.match(f.els.clock.textContent,/Submitted 5s ago/);
+ release();await flush();assert.doesNotMatch(f.els['server-progress'].textContent,/verified exact outcome/);
+ f.advance(10000);await flush();assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
+ postRelease();await pending;assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+});
+test('terminal expiry is an exact server observation, no new approval or automatic poll',async()=>{
+ let release;const postGate=new Promise(r=>release=r);const f=await fixture({expiry:6000,progressAvailable:true,postGate,fail:'http',progressResponses:[progressRow('expired',2,6000)]});
+ const pending=f.events.approve();await flush();assert.match(f.els['server-progress'].textContent,/Server recorded review expired before decision/);
+ f.advance(10000);await flush();assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);release();await pending;
+ assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
 });

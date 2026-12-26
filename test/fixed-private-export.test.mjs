@@ -16,11 +16,12 @@ const keys=['fields','views','statusUpdates','items'],data={fields,views,statusU
 function make(mode='',limits={}){
  let calls=[],auths=0,identities=0; const gql=async(q,...flags)=>{
   calls.push(q);assert.match(q,/^query /);assert.doesNotMatch(q,/mutation/);
+  if(mode==='backend timeout')return new Promise(()=>{});
   if(mode==='backend error')throw Error('SECRET_backend_TOKEN');
   if(q===PRIVATE_EXPORT_IDENTITY||q===projectQuery){
    assert.deepEqual(flags,['-f','owner=FIXTURE','-F','number=22']);
    if(q===PRIVATE_EXPORT_IDENTITY)identities++;
-   const p={...board,...q===PRIVATE_EXPORT_IDENTITY?{public:mode==='public'}:{}};
+   const p={...board,...q===PRIVATE_EXPORT_IDENTITY?{public:mode==='public'||mode==='late public'&&identities===2}:{}};
    if(mode==='end drift'&&identities===2)p.updatedAt='2026-12-26T00:00:00Z';
    if(mode==='wrong project')p.id='PVT_OTHER';
    return {data:{repositoryOwner:{login:mode==='wrong owner'?'OTHER':'FIXTURE',projectV2:p}}};
@@ -30,6 +31,11 @@ function make(mode='',limits={}){
   const limit=Number(flags.find(x=>x.startsWith('size=')).slice(5)),start=Number(flags.find(x=>x.startsWith('cursor='))?.slice(7)??0);
   assert.ok(flags.includes('id='+target.projectId));
   let rows=structuredClone(data[key]).filter(x=>key!=='items'||archive==='all'||x.isArchived===(archive==='archived'));
+  if(mode==='cycle'&&key==='views')rows=Array.from({length:4},(_,i)=>({...rows[0],id:'C'+i,number:i+1}));
+  if(mode==='empty archived'&&key==='items')rows=[];
+  if(mode==='duplicate status'&&key==='fields')rows.push({...rows[0],id:'DUPLICATE_STATUS'});
+  if(mode==='parent repo'&&key==='items')rows[1].content.parent.url='https://github.com/OTHER/other/issues/1';
+  if(mode==='parent malformed'&&key==='items')rows[1].content.parent.url='https://github.com/FIXTURE/disposable/issues/1?secret=x';
   if(mode==='unavailable'&&key==='items')rows[0].content=null;
   if(mode==='partial'&&key==='items')delete rows[0].content.title;
   if(mode==='leak'&&key==='fields')rows[0].internalToken='SECRET_TOKEN';
@@ -39,6 +45,7 @@ function make(mode='',limits={}){
   if(mode==='wrong archive'&&key==='items')rows[0].isArchived=true;
   if(mode==='duplicate'&&key==='views'&&start)rows[1].id=rows[0].id;
   const page={nodes:rows.slice(start,start+limit),totalCount:rows.length,pageInfo:{hasNextPage:start+limit<rows.length,endCursor:String(start+limit)}};
+  if(mode==='cycle'&&key==='views'&&start===2)page.pageInfo.endCursor='1';
   if(mode==='truncation'&&key==='items')page.pageInfo.hasNextPage=false;
   if(mode==='cursor'&&key==='items'&&start)page.pageInfo.endCursor=String(start);
   if(mode==='changed count'&&key==='items'&&start)page.totalCount++;
@@ -47,7 +54,7 @@ function make(mode='',limits={}){
  };
  const run=createFixedPrivateExport({target,backend:{gql},authenticate:async session=>session==='owner'?{principal:target.principal,audience:target.audience}:null,authorizeScope:async proof=>{
   auths++;assert.equal(proof.projectId,target.projectId);assert.deepEqual(proof.repositories,target.repositories);
-  return {allowed:!(mode==='no scope'||mode==='revoked'&&auths>1),projectId:target.projectId,audience:target.audience,privateOwnerOnly:mode!=='public audience'};
+  return {allowed:!(mode==='no scope'||mode==='revoked'&&auths>1),projectId:target.projectId,audience:mode==='late audience'&&auths>1?'other':target.audience,privateOwnerOnly:mode!=='public audience'};
  },...limits});
  return {run,calls,gql,get auths(){return auths}};
 }
@@ -96,3 +103,19 @@ test('unsupported format, archive, status and page size fail before native queri
  }
 });
 
+
+test('nonadjacent cursor cycle, late privacy/audience drift and parent scope fail closed',async()=>{
+ for(const [mode,reason] of [['cycle','PAGINATION_INCOMPLETE'],['late public','SCOPE_DENIED'],['late audience','SCOPE_DENIED'],['parent repo','CONTENT_UNAVAILABLE'],['parent malformed','CONTENT_UNAVAILABLE'],['duplicate status','UNSUPPORTED']]){
+  const f=make(mode),r=await f.run('owner',args);assert.deepEqual(r,{ok:false,status:'DENIED',reason},mode);
+ }
+});
+test('empty archive projection completes all collections with zero unavailable content',async()=>{
+ const r=await make('empty archived').run('owner',{...args,archive:'archived'});assert.equal(r.ok,true);
+ const report=JSON.parse(r.content);assert.deepEqual(report.items,{totalCount:0,complete:true,nodes:[]});
+ assert.equal(report.scope.unavailableContent,0);assert.equal(report.fields.complete,true);assert.equal(report.views.complete,true);assert.equal(report.statusUpdates.complete,true);
+});
+test('bounded asynchronous backend timeout returns typed denial and latches service against retry',async()=>{
+ const f=make('backend timeout',{maxDurationMs:30});
+ const r=await f.run('owner',args);assert.deepEqual(r,{ok:false,status:'DENIED',reason:'TIME_LIMIT'});assert.equal(f.calls.length,1);
+ assert.deepEqual(await f.run('owner',args),r);assert.equal(f.calls.length,1);
+});

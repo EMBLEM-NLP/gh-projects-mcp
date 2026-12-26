@@ -23,7 +23,7 @@ export function decodeItemMoveAcknowledgement(raw){
  if(raw?.isError||raw?.content?.length!==1||raw.content[0]?.type!=='text'||typeof raw.content[0].text!=='string'||Buffer.byteLength(raw.content[0].text)>131072)return{ok:false};
  try{
   const items=JSON.parse(raw.content[0].text);
-  if(items?.pageInfo?.hasNextPage!==false||!unique(items.nodes)||!Number.isSafeInteger(items.totalCount)||items.totalCount<2||items.totalCount>=50||items.nodes.length!==items.totalCount||!items.nodes.every(x=>id(x.id,'PVTI')))return{ok:false};
+  if(items?.pageInfo?.hasNextPage!==false||!unique(items.nodes)||!Number.isSafeInteger(items.totalCount)||items.totalCount<2||items.totalCount>=50||items.nodes.length!==items.totalCount||!items.nodes.every(x=>id(x.id,'PVTI')&&Object.keys(x).length===1))return{ok:false};
   return{ok:true,order:items.nodes.map(x=>x.id)};
  }catch{return{ok:false};}
 }

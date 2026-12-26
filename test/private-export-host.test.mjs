@@ -22,6 +22,7 @@ function fixture(mode='',extra={}){
  let calls=0,auths=0,identities=0;
  const backend={gql:async(q,...flags)=>{
   calls++;assert.match(q,/^query /);assert.doesNotMatch(q,/mutation/i);
+  if(mode==='backend-timeout')return new Promise(()=>{});
   if(mode==='backend-error')throw Error('PRIVATE_SECRET_TOKEN');
   if(q===PRIVATE_EXPORT_IDENTITY||q===projectQuery){
    if(q===PRIVATE_EXPORT_IDENTITY)identities++;
@@ -104,4 +105,13 @@ test('single active export: busy rejection and no backend fallback, no mutation'
  let release;const wait=new Promise(r=>{release=r});let gateStarted;const reached=new Promise(r=>{gateStarted=r});
  const f=fixture('',{authorizeScope:async proof=>{gateStarted();await wait;return {allowed:true,projectId:proof.projectId,audience:proof.actor.audience,privateOwnerOnly:true}}});
  const first=request(f.handler);await reached;const other=await request(f.handler);assert.equal(other.code,429);assert.equal(other.body.reason,'BUSY');release();assert.equal((await first).code,200);assert.equal(fallback,0);assert.equal(network,0);
+});
+
+test('host time limit latches failed asynchronous backend or scope callback without another read',async()=>{
+ const f=fixture('backend-timeout',{limits:{maxDurationMs:30}});
+ const r=await request(f.handler);assert.equal(r.code,409);assert.deepEqual(r.body,{ok:false,status:'DENIED',reason:'TIME_LIMIT'});assert.equal(f.calls,1);
+ assert.deepEqual((await request(f.handler)).body,r.body);assert.equal(f.calls,1);
+ const g=fixture('',{limits:{maxDurationMs:30},authorizeScope:async()=>new Promise(()=>{})});
+ const q=await request(g.handler);assert.deepEqual(q.body,r.body);assert.equal(g.calls,0);
+ assert.deepEqual((await request(g.handler)).body,r.body);assert.equal(g.calls,0);
 });

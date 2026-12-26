@@ -9,7 +9,7 @@ const sha=s=>createHash('sha256').update(s).digest('base64');
 const csp="default-src 'none'; connect-src 'self'; script-src 'sha256-"+sha(script)+"'; style-src 'sha256-"+sha(style)+"'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const idRE='([a-f0-9-]{36})';
 const pageRE=new RegExp('^/approval/'+idRE+'$','i');
-const apiRE=new RegExp('^/api/operator/review/'+idRE+'(/decision)?$','i');
+const apiRE=new RegExp('^/api/operator/review/'+idRE+'(/decision|/progress)?$','i');
 function headers(res){
  for(const [k,v] of Object.entries({'Cache-Control':'no-store','Content-Security-Policy':csp,'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Permissions-Policy':'publickey-credentials-get=(self)'}))res.setHeader(k,v);
 }
@@ -21,8 +21,9 @@ async function readBody(req){
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['decision','assertion'].includes(k)))throw Error('invalid body');
  return v;
 }
-export function createOperatorReviewHandler({origin,workflow,authenticateOperator,onDiagnostic=()=>{}}={}){
+export function createOperatorReviewHandler({origin,workflow,authenticateOperator,onDiagnostic=()=>{},reviewProgress}={}){
  const u=new URL(origin);
+ if(reviewProgress!==undefined&&typeof reviewProgress.get!=='function')throw Error('trusted review progress observer required');
  if(u.protocol!=='https:'||u.origin!==origin||typeof authenticateOperator!=='function'||typeof workflow?.review!=='function'||typeof workflow?.decide!=='function')throw Error('HTTPS and trusted operator session integration required');
  return async(req,res)=>{
   headers(res);
@@ -37,7 +38,13 @@ export function createOperatorReviewHandler({origin,workflow,authenticateOperato
    if(!context?.principal||!context?.audience)return reply(res,401,{error:'Authentication required'});
    if(page&&req.method==='GET'){authenticatedReadRequest=true;await workflow.review(context,page[1]);return reply(res,200,ui,true)}
    if(api&&!api[2]&&req.method==='GET'){authenticatedReadRequest=true;const v=await workflow.review(context,api[1]);return reply(res,200,v);}
-   if(api?.[2]&&req.method==='POST'){
+   if(api?.[2]==='/progress'&&req.method==='GET'){
+    if(!reviewProgress)return reply(res,404,{error:'Progress unavailable'});
+    if((req.headers.origin&&req.headers.origin!==origin)||(req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])))return reply(res,403,{error:'Invalid origin'});
+    let r;try{r=reviewProgress.get(context,api[1]);}catch{}if(!r)return reply(res,409,{error:'Exact review progress unavailable. No decision inferred.'});
+    return reply(res,200,r);
+   }
+   if(api?.[2]==='/decision'&&req.method==='POST'){
     if(req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0].trim()!=='application/json')return reply(res,403,{error:'Invalid origin or request type'});
     authenticatedDecisionRequest=true;
     const body=await readBody(req);onDiagnostic(body.decision==='deny'?'DECISION_DENY_RECEIVED':body.decision==='approve'?'DECISION_APPROVE_RECEIVED':'DECISION_INVALID');

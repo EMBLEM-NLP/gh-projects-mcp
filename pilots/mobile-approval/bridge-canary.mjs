@@ -10,7 +10,7 @@ const op='gh_project_item_edit';
 const keys=['projectId','itemId','fieldId','valueType','value'];
 const nonempty=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-export function createStatusApprovalBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000}={}){
+export function createStatusApprovalBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,reviewProgress}={}){
  const u=new URL(origin);
  if(u.origin!==origin||u.protocol!=='https:'||u.hostname!==rpID||!nonempty(principal)||!nonempty(audience)||typeof journal?.claim!=='function'||typeof journal?.finish!=='function'||typeof journal?.state!=='function'||![authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse].every(f=>typeof f==='function'))deny('trusted host configuration required');
  const {owner,projectId,itemId,fieldId,from,to}=target??{};
@@ -41,18 +41,18 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  }
  // Only this callback is able to invoke the backend through the consumed
  // WebAuthn gate. Any uncertain result is terminal, even if readback matches.
- async function invoke(name,a,approvalDeadline){
+ async function invoke(name,a,approvalDeadline,report=()=>{}){
   exactArgs(name,a);assertApprovalDeadline(approvalDeadline);
-  if(await journal.claim(intentKey)!==true)deny('intent already claimed or journal unavailable');
+  if(await journal.claim(intentKey)!==true)deny('intent already claimed or journal unavailable');report('journal_claimed');
   let ack=false;
-  try{assertApprovalDeadline(approvalDeadline);const r=await writeOnce(name,a,approvalDeadline);ack=r?.ok===true;}catch{}
+  try{assertApprovalDeadline(approvalDeadline);report('executing');const r=await writeOnce(name,a,approvalDeadline);ack=r?.ok===true;}catch{}
   let observed=null;
-  try{observed=(await read()).value;}catch{}
+  try{report('readback');observed=(await read()).value;}catch{}
   const result=ack&&observed===to?'verified':'uncertain';
   let persisted=false;try{persisted=await journal.finish(intentKey,result)===true;}catch{}
   return {status:persisted?result:'uncertain',observed,retryAllowed:false};
  }
- const flow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse});
+ const flow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse,reviewProgress});
  return Object.freeze({
   isPending:id=>flow.isPending(id),
   // Called only by the trusted connector handler after transport authentication.

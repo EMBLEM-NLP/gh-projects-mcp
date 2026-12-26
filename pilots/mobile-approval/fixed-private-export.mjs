@@ -12,7 +12,7 @@ const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nonnegative=n=>Number.isSafeInteger(n)&&n>=0;
 const bounded=(x,n)=>typeof x==='string'&&x.length<=n;
 const fatal=code=>{throw new Error(code)};
-const allowedCodes=new Set(['SCOPE_DENIED','UNSUPPORTED','PAGINATION_INCOMPLETE','CONTENT_UNAVAILABLE','OUTPUT_LIMIT','BACKEND_UNAVAILABLE','INVENTORY_CHANGED']);
+const allowedCodes=new Set(['SCOPE_DENIED','UNSUPPORTED','PAGINATION_INCOMPLETE','CONTENT_UNAVAILABLE','OUTPUT_LIMIT','BACKEND_UNAVAILABLE','INVENTORY_CHANGED','TIME_LIMIT']);
 const deny=code=>({ok:false,status:'DENIED',reason:allowedCodes.has(code)?code:'BACKEND_UNAVAILABLE'});
 const canonical=x=>JSON.stringify(x,(_,v)=>obj(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 export const PRIVATE_EXPORT_IDENTITY='query ScopedExportIdentity($owner:String!,$number:Int!){repositoryOwner(login:$owner){login ... on Organization{projectV2(number:$number){id number title url closed updatedAt public}} ... on User{projectV2(number:$number){id number title url closed updatedAt public}}}}';
@@ -42,18 +42,31 @@ function shape(k,x,repositoryNames){
   if(!own(x,'status')||(x.status!==null&&(!exact(x.status,['optionId','name'])||!s(x.status.optionId)||!s(x.status.name))))fatal('CONTENT_UNAVAILABLE');
  }
 }
-export function createFixedPrivateExport({target,authenticate,authorizeScope,backend,maxRows=1000,maxPages=128,maxOutputBytes=524288,maxResponseBytes=262144}={}){
+export function createFixedPrivateExport({target,authenticate,authorizeScope,backend,maxRows=1000,maxPages=128,maxOutputBytes=524288,maxResponseBytes=262144,maxDurationMs=30000}={}){
  target=structuredClone(target??{});
- if(!s(target.principal)||!s(target.audience)||!s(target.projectId)||!s(target.owner)||!positive(target.number)||target.number>2147483647||target.visibility!=='PRIVATE'||!Array.isArray(target.repositories)||!target.repositories.length||target.repositories.some(v=>typeof v!=='string'||!/^[-A-Za-z0-9_.]+\/[-A-Za-z0-9_.]+$/.test(v))||!/^PVT_[A-Za-z0-9_-]+$/.test(target.projectId)||!/^[a-zA-Z0-9_-]+$/.test(target.owner)||!Array.isArray(target.archives)||!target.archives.length||target.archives.some(x=>!['active','archived','all'].includes(x))||!s(target.statusField)||target.statusField.length>100||![authenticate,authorizeScope,backend?.gql].every(f=>typeof f==='function')||![maxRows,maxPages,maxOutputBytes,maxResponseBytes].every(positive)||maxRows>10000||maxPages>1000||maxOutputBytes>8388608||maxResponseBytes>8388608)throw Error('Fixed private exporter host configuration required.');
+ if(!s(target.principal)||!s(target.audience)||!s(target.projectId)||!s(target.owner)||!positive(target.number)||target.number>2147483647||target.visibility!=='PRIVATE'||!Array.isArray(target.repositories)||!target.repositories.length||target.repositories.some(v=>typeof v!=='string'||!/^[-A-Za-z0-9_.]+\/[-A-Za-z0-9_.]+$/.test(v))||!/^PVT_[A-Za-z0-9_-]+$/.test(target.projectId)||!/^[a-zA-Z0-9_-]+$/.test(target.owner)||!Array.isArray(target.archives)||!target.archives.length||target.archives.some(x=>!['active','archived','all'].includes(x))||!s(target.statusField)||target.statusField.length>100||![authenticate,authorizeScope,backend?.gql].every(f=>typeof f==='function')||![maxRows,maxPages,maxOutputBytes,maxResponseBytes,maxDurationMs].every(positive)||maxRows>10000||maxPages>1000||maxOutputBytes>8388608||maxResponseBytes>8388608||maxDurationMs>120000)throw Error('Fixed private exporter host configuration required.');
+ let timedOut=false;
  return async(session,input)=>{
+  if(timedOut)return deny('TIME_LIMIT');
+  const deadline=performance.now()+maxDurationMs;
+  async function withinBudget(fn){
+   const remaining=deadline-performance.now();
+   if(remaining<=0){timedOut=true;fatal('TIME_LIMIT');}
+   let timer;
+   try{
+    const result=await Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>{timedOut=true;reject(Error('TIME_LIMIT'));},Math.ceil(remaining));})]);
+    if(performance.now()>=deadline){timedOut=true;fatal('TIME_LIMIT');}
+    return result;
+   }finally{clearTimeout(timer);}
+  }
   try{
    if(!exact(input,['owner','number','archive','pageSize','format','statusField'])||input.owner!==target.owner||input.number!==target.number)fatal('SCOPE_DENIED');
    const {archive='active',pageSize=50,format='json',statusField='Status'}=input;
    if(!target.archives.includes(archive)||statusField!==target.statusField||!['json','csv'].includes(format)||!positive(pageSize)||pageSize>100)fatal('UNSUPPORTED');
    async function access(){
-    const actor=await authenticate(session);
+    const actor=await withinBudget(()=>authenticate(session));
     if(actor?.principal!==target.principal||actor.audience!==target.audience)fatal('SCOPE_DENIED');
-    const auth=await authorizeScope({actor,projectId:target.projectId,owner:target.owner,number:target.number,archive,format,statusField,repositories:[...target.repositories]});
+    const auth=await withinBudget(()=>authorizeScope({actor,projectId:target.projectId,owner:target.owner,number:target.number,archive,format,statusField,repositories:[...target.repositories]}));
     if(auth?.allowed!==true||auth.projectId!==target.projectId||auth.audience!==target.audience||auth.privateOwnerOnly!==true)fatal('SCOPE_DENIED');
    }
    await access();
@@ -62,7 +75,7 @@ export function createFixedPrivateExport({target,authenticate,authorizeScope,bac
    async function native(q,...flags){
     if(++calls>maxPages)fatal('OUTPUT_LIMIT');
     let response;
-    try{response=await backend.gql(q,...flags);}catch{fatal('BACKEND_UNAVAILABLE');}
+    try{response=await withinBudget(()=>backend.gql(q,...flags));}catch{if(timedOut)fatal('TIME_LIMIT');fatal('BACKEND_UNAVAILABLE');}
     if(!exact(response,['data','errors'])||!obj(response.data)||own(response,'errors')&&(!Array.isArray(response.errors)||response.errors.length))fatal('BACKEND_UNAVAILABLE');
     const size=Buffer.byteLength(JSON.stringify(response));
     cumulative+=size;if(size>maxResponseBytes||cumulative>maxOutputBytes*4)fatal('OUTPUT_LIMIT');
@@ -76,7 +89,7 @@ export function createFixedPrivateExport({target,authenticate,authorizeScope,bac
     return Object.fromEntries(Object.entries(p).filter(([key])=>key!=='public'));
    }
    const start=identity(await native(PRIVATE_EXPORT_IDENTITY,...variables),true);
-   const cursors=new Map(),counts=new Map(),seenIds=new Map(),terminal=new Set(),statuses=[],statusDefinitions=[];
+   const cursors=new Map(),seenCursors=new Map(),counts=new Map(),seenIds=new Map(),terminal=new Set(),statuses=[],statusDefinitions=[];
    const request=async(q,...flags)=>{
     if(q===projectQuery){
       if(canonical(flags)!==canonical(variables)||canonical(identity(await native(q,...flags),false))!==canonical(start))fatal('INVENTORY_CHANGED');
@@ -96,7 +109,9 @@ export function createFixedPrivateExport({target,authenticate,authorizeScope,bac
     for(const row of p.nodes){shape(key,row,target.repositories);if(key==='fields'&&row.name===statusField)statusDefinitions.push(row);if(key==='items'&&row.status!==null)statuses.push(row.status);if(ids.has(row.id))fatal('PAGINATION_INCOMPLETE');ids.add(row.id);if(++nodesRead>maxRows)fatal('OUTPUT_LIMIT');
       if(key==='items'&&archive!=='all'&&row.isArchived!==(archive==='archived'))fatal('PAGINATION_INCOMPLETE');}
     if(p.pageInfo.hasNextPage){
-     if(!bounded(p.pageInfo.endCursor,2048)||!p.pageInfo.endCursor||p.pageInfo.endCursor===cursor||!p.nodes.length||ids.size>=p.totalCount)fatal('PAGINATION_INCOMPLETE');
+     const used=seenCursors.get(key)??new Set();seenCursors.set(key,used);
+     if(!bounded(p.pageInfo.endCursor,2048)||!p.pageInfo.endCursor||used.has(p.pageInfo.endCursor)||!p.nodes.length||ids.size>=p.totalCount)fatal('PAGINATION_INCOMPLETE');
+     used.add(p.pageInfo.endCursor);
      cursors.set(key,p.pageInfo.endCursor);
     }else{if(ids.size!==p.totalCount)fatal('PAGINATION_INCOMPLETE');terminal.add(key);}
     return r;
