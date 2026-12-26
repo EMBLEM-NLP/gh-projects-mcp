@@ -17,7 +17,7 @@ async function fixture(t,mode='ok'){
  const values=syntheticCloseEvidence(start,start+600000),receiptBundle=Object.fromEntries(Object.entries(values).map(([k,value])=>[k,{value,signature:signed(audit,k,value).toString('base64url')}]));
  const config={directory,pinnedDirectory:[dev,ino],receiptBundle,auditPublicKey:pub(audit),ownerPublicKey:pub(owner),now:()=>{if(host){try{if(host.status()==='claimed'){claimedSamples++;if(claimedSamples===closeAtSample)host.shutdown();}}catch{}}return wall;},monotonicNow:()=>mono,
  readState:async()=>{reads++;if(mode==='claimExpiry'){try{if(host?.status()==='claimed'){wall+=180001;mono+=180001;mode='expired';}}catch{}}return structuredClone(inventory);},
- simulateDispatch(doc,flags){dispatchSamples=claimedSamples;assert.equal(doc,CLOSE_ISSUE_MUTATION);if(mode==='replaceClaim'){const db=new DatabaseSync(join(directory,'synthetic-close.sqlite'));try{db.exec('PRAGMA recursive_triggers=OFF');const r=db.prepare('SELECT * FROM close_intents').get();assert.equal(r.state,'claimed');assert.throws(()=>db.prepare("INSERT OR REPLACE INTO close_intents VALUES(?,'claimed')").run(r.key),/claim already exists/);assert.deepEqual(db.prepare('SELECT * FROM close_intents').get(),r);}finally{db.close();}}assert.deepEqual(flags,['-f','issue=I_FIXTURE_DISPOSABLE']);writes++;
+ simulateDispatch(doc,flags){dispatchSamples=claimedSamples;assert.equal(doc,CLOSE_ISSUE_MUTATION);if(mode==='replaceClaim'){const db=new DatabaseSync(join(directory,'synthetic-close.sqlite'));try{assert.equal(db.prepare('PRAGMA recursive_triggers').get().recursive_triggers,0);const r=db.prepare('SELECT rowid,* FROM close_intents').get();assert.equal(r.state,'claimed');assert.throws(()=>db.prepare("INSERT OR REPLACE INTO close_intents VALUES(?,'claimed')").run(r.key),/claim already exists/);assert.throws(()=>db.prepare("INSERT OR REPLACE INTO close_intents(rowid,key,state) VALUES(?,?,'claimed')").run(r.rowid,'f'.repeat(64)),/claim already exists/);assert.throws(()=>db.prepare("UPDATE OR REPLACE close_intents SET rowid=?,state='verified' WHERE key=?").run(r.rowid+100,r.key),/terminal close claim retained/);assert.deepEqual(db.prepare('SELECT rowid,* FROM close_intents').get(),r);assert.equal(db.prepare('SELECT count(*) AS n FROM close_intents').get().n,1);}finally{db.close();}}assert.deepEqual(flags,['-f','issue=I_FIXTURE_DISPOSABLE']);writes++;
   const closedAt=new Date(wall).toISOString();const after=syntheticCloseExpected(closedAt),r=after.repositoryRecords.at(-1);
   if(mode!=='noChange')inventory=after;
   if(mode==='missingDone')inventory.items.at(-1).projectFieldValues=syntheticCloseBaseline().items.at(-1).projectFieldValues;
@@ -72,9 +72,11 @@ test('default-pragma external connection cannot replace claimed or terminal clos
  const f=await fixture(t,'replaceClaim'),h=await f.open(),p=await h.request();
  assert.equal(await h.decide(p,'approve',f.sign(p,'approve')),'verified');assert.equal(f.calls(),1);
  const db=new DatabaseSync(join(f.config.directory,'synthetic-close.sqlite'));try{
-  db.exec('PRAGMA recursive_triggers=OFF');const row=db.prepare('SELECT * FROM close_intents').get();
+  assert.equal(db.prepare('PRAGMA recursive_triggers').get().recursive_triggers,0);const row=db.prepare('SELECT rowid,* FROM close_intents').get();
   assert.equal(row.state,'verified');assert.throws(()=>db.prepare("INSERT OR REPLACE INTO close_intents VALUES(?,'claimed')").run(row.key),/claim already exists/);
-  assert.deepEqual(db.prepare('SELECT * FROM close_intents').get(),row);
+  assert.throws(()=>db.prepare("INSERT OR REPLACE INTO close_intents(rowid,key,state) VALUES(?,?,'claimed')").run(row.rowid,'f'.repeat(64)),/claim already exists/);
+  assert.throws(()=>db.prepare("UPDATE OR REPLACE close_intents SET rowid=?,state='verified' WHERE key=?").run(row.rowid+100,row.key),/terminal close claim retained/);
+  assert.deepEqual(db.prepare('SELECT rowid,* FROM close_intents').get(),row);assert.equal(db.prepare('SELECT count(*) AS n FROM close_intents').get().n,1);
  }finally{db.close();}
  assert.equal(h.status(),'verified');await assert.rejects(h.request());
 });

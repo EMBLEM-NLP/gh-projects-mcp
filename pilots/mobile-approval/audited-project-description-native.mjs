@@ -34,9 +34,9 @@ function noTs(s){const x=structuredClone(s);delete x.project.updatedAt;return x;
 const claimReaders=new WeakMap();
 const tableSQL="CREATE TABLE intents (key TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('claimed','verified','uncertain')), claimed_at INTEGER NOT NULL, finished_at INTEGER)";
 const guards=Object.freeze({
- description_intents_duplicate_guard:"CREATE TRIGGER description_intents_duplicate_guard BEFORE INSERT ON intents WHEN EXISTS(SELECT 1 FROM intents WHERE key=NEW.key) BEGIN SELECT RAISE(IGNORE); END",
+ description_intents_duplicate_guard:"CREATE TRIGGER description_intents_duplicate_guard BEFORE INSERT ON intents WHEN EXISTS(SELECT 1 FROM intents WHERE key=NEW.key OR rowid=NEW.rowid) BEGIN SELECT RAISE(IGNORE); END",
  description_intents_insert_guard:"CREATE TRIGGER description_intents_insert_guard BEFORE INSERT ON intents WHEN typeof(NEW.key)<>'text' OR length(NEW.key)<>64 OR NEW.key GLOB '*[^0-9a-f]*' OR NEW.state<>'claimed' OR NEW.finished_at IS NOT NULL OR typeof(NEW.claimed_at)<>'integer' OR NEW.claimed_at<0 BEGIN SELECT RAISE(ABORT,'invalid initial intent'); END",
- description_intents_update_guard:"CREATE TRIGGER description_intents_update_guard BEFORE UPDATE ON intents WHEN OLD.state<>'claimed' OR NEW.state NOT IN ('verified','uncertain') OR NEW.key IS NOT OLD.key OR NEW.claimed_at IS NOT OLD.claimed_at OR OLD.finished_at IS NOT NULL OR NEW.finished_at IS NULL OR typeof(NEW.finished_at)<>'integer' OR NEW.finished_at<OLD.claimed_at BEGIN SELECT RAISE(ABORT,'invalid terminal transition'); END",
+ description_intents_update_guard:"CREATE TRIGGER description_intents_update_guard BEFORE UPDATE ON intents WHEN OLD.state<>'claimed' OR NEW.state NOT IN ('verified','uncertain') OR NEW.key IS NOT OLD.key OR NEW.rowid IS NOT OLD.rowid OR NEW.claimed_at IS NOT OLD.claimed_at OR OLD.finished_at IS NOT NULL OR NEW.finished_at IS NULL OR typeof(NEW.finished_at)<>'integer' OR NEW.finished_at<OLD.claimed_at BEGIN SELECT RAISE(ABORT,'invalid terminal transition'); END",
  description_intents_delete_guard:"CREATE TRIGGER description_intents_delete_guard BEFORE DELETE ON intents BEGIN SELECT RAISE(ABORT,'immutable intent'); END"
 });
 export function createSyntheticDescriptionJournal(dir,{afterAsyncState,afterClaim}={}){

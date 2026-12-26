@@ -26,3 +26,24 @@ for(const mode of ['state','finish','claim'])test('stale async verified result c
 test('last terminal clock callback changes exact bound row: no verified result',async t=>{const f=fixture(t),p=await f.begin();f.stateHook=async(k,v)=>{if(v==='verified'){f.stateHook=null;f.clockHook=()=>{f.clockHook=null;forcedTerminalDrift(f,k,'state');};}};assert.deepEqual(await p.execute(f.approve(p)),{state:'uncertain',retryAllowed:false});assert.equal(f.writes.length,1);assert.equal(await f.a.journal.state(p.display.intentKey),'uncertain');});
 
 test('duplicate INSERT OR REPLACE cannot bypass append-only terminal even with recursive_triggers disabled',async t=>{const f=fixture(t),p=await f.begin();assert.deepEqual(await p.execute(f.approve(p)),{state:'verified',retryAllowed:false});const db=new DatabaseSync(join(f.dir,'canary-intents.sqlite'));try{db.exec('PRAGMA recursive_triggers=OFF');const before={...db.prepare('SELECT * FROM intents WHERE key=?').get(p.display.intentKey)};const r=db.prepare("INSERT OR REPLACE INTO intents VALUES(?,'claimed',1000,NULL)").run(p.display.intentKey);assert.equal(r.changes,0);assert.deepEqual({...db.prepare('SELECT * FROM intents WHERE key=?').get(p.display.intentKey)},before);assert.throws(()=>db.exec("INSERT INTO intents VALUES(NULL,'claimed',1000,NULL)"));}finally{db.close();}});
+
+test('independent default SQLite connection preserves claimed and terminal rows against rowid collision and relocation',async t=>{
+ const f=fixture(t),p=await f.begin(),other=h('different exact intent');
+ const probe=(key,state)=>{
+  const db=new DatabaseSync(join(f.dir,'canary-intents.sqlite'));try{
+   // Do not enable recursive triggers; use the independent connection default.
+   assert.equal(db.prepare('PRAGMA recursive_triggers').get().recursive_triggers,0);
+   const before={...db.prepare('SELECT rowid,* FROM intents WHERE key=?').get(key)};
+   assert.equal(before.state,state);
+   const r=db.prepare("INSERT OR REPLACE INTO intents(rowid,key,state,claimed_at,finished_at) VALUES(?,?,'claimed',1000,NULL)").run(before.rowid,other);
+   assert.equal(r.changes,0);
+   assert.throws(()=>db.prepare("UPDATE OR REPLACE intents SET rowid=?,state='verified',finished_at=1001 WHERE key=?").run(before.rowid+100,key),/invalid terminal transition/);
+   assert.deepEqual({...db.prepare('SELECT rowid,* FROM intents WHERE key=?').get(key)},before);
+   assert.equal(db.prepare('SELECT count(*) AS n FROM intents').get().n,1);
+  }finally{db.close();}
+ };
+ f.claimHook=async(k,v)=>{assert.equal(v,true);probe(k,'claimed');};
+ assert.deepEqual(await p.execute(f.approve(p)),{state:'verified',retryAllowed:false});
+ assert.equal(f.writes.length,1);probe(p.display.intentKey,'verified');
+ await assert.rejects(f.begin());
+});
