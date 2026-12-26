@@ -8,7 +8,7 @@ const rpOrigin=(origin,rpID)=>{
  let u;try{u=new URL(origin)}catch{return false}
  return u.protocol==='https:'&&u.origin===origin&&u.hostname===rpID&&!u.username&&!u.password;
 };
-export function createMobileApprovalWorkflow({origin,rpID,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,offlineCandidateOperation,isolatedConversionPlan,isolatedLabelPlan,isolatedLabelAssignmentPlan,isolatedDateFieldPlan,isolatedSubissueLinkPlan,reviewProgress}={}){
+export function createMobileApprovalWorkflow({origin,rpID,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,offlineCandidateOperation,isolatedConversionPlan,isolatedLabelPlan,isolatedLabelAssignmentPlan,isolatedDateFieldPlan,isolatedSubissueLinkPlan,isolatedDisposableLifecyclePlan,reviewProgress}={}){
  if(!rpOrigin(origin,rpID)||![getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse].every(f=>typeof f==='function'))deny('trusted HTTPS origin, credential store and verifier required');
  if(reviewProgress!==undefined&&![reviewProgress.prepare,reviewProgress.transition,reviewProgress.get].every(f=>typeof f==='function'))deny('trusted review progress observer required');
  // Diagnostics cannot authorize, widen scope or turn a failed write into success.
@@ -19,7 +19,7 @@ export function createMobileApprovalWorkflow({origin,rpID,getCredential,commitCo
  const challengeFor=c=>Buffer.from(c.digest,'hex').toString('base64url');
  const copy=v=>JSON.parse(JSON.stringify(v));
  const storeKey=c=>({principal:c.principal,audience:c.audience});
- const gate=createExactWriteGate({now,ttlMs,maxPending:limit,resolveScope,includeReviewContext:reviewProgress!==undefined,invoke:reviewProgress===undefined?invoke:(name,args,deadline,identity)=>invoke(name,args,deadline,stage=>progress(identity,stage)),offlineCandidateOperation,isolatedConversionPlan,isolatedLabelPlan,isolatedLabelAssignmentPlan,isolatedDateFieldPlan,isolatedSubissueLinkPlan,verifyDecision:async(assertion,c)=>{
+ const gate=createExactWriteGate({now,ttlMs,maxPending:limit,resolveScope,includeReviewContext:reviewProgress!==undefined,invoke:reviewProgress===undefined?invoke:(name,args,deadline,identity)=>invoke(name,args,deadline,stage=>progress(identity,stage)),offlineCandidateOperation,isolatedConversionPlan,isolatedLabelPlan,isolatedLabelAssignmentPlan,isolatedDateFieldPlan,isolatedSubissueLinkPlan,isolatedDisposableLifecyclePlan,verifyDecision:async(assertion,c)=>{
   const credential=await getCredential(storeKey(c));
   if(!credential||assertion?.id!==credential.id||assertion?.type!=='public-key')return false;
   const result=await verifyAuthenticationResponse({response:assertion,expectedChallenge:challengeFor(c),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true,credential:{id:credential.id,publicKey:credential.publicKey,counter:credential.counter,transports:credential.transports}});

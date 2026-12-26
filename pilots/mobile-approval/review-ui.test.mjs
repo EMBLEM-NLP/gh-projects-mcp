@@ -215,3 +215,9 @@ test('exact TABLE creation review names the ordered columns and fails closed on 
   const f=await fixture({operation,args:bad,display});assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);assert.equal(f.calls.filter(c=>c.options.method==='POST').length,0);
  }
 });
+
+for(const operation of ['gh_issue_create','gh_issue_close'])test('exact disposable lifecycle heading and mismatched approval refusal: '+operation,async()=>{
+ const create=operation==='gh_issue_create',display={operation,owner:'FIXTURE',number:9002,projectId:'PVT_SYNTHETIC',repositoryId:'R_SYNTHETIC',repository:'FIXTURE/fixture-repository',title:'Synthetic issue',body:'Synthetic body',...(!create?{issueId:'I_SYNTHETIC',issueNumber:54,projectItemId:'PVTI_SYNTHETIC'}:{}),expected:create?'One new unassigned open issue, no Project membership':'Close as completed; expected Item closed workflow changes only this item Todo to Done; dates unchanged'},args=create?{owner:'FIXTURE',repo:'fixture-repository',title:display.title,body:display.body}:{owner:'FIXTURE',repo:'fixture-repository',number:54,reason:'completed',confirm:true};
+ const x=await fixture({operation,args,display});assert.equal(x.els.approve.disabled,false);assert.match(x.els.summary.textContent,create?/Create one unassigned issue: Synthetic issue/:/Close disposable issue #54 as completed/);
+ const badArgs=create?{...args,body:'different'}:{...args,reason:'not_planned'};for(const v of [{args:badArgs,display},{args,display:{...display,expected:'different'}},{args,display:{...display,repository:'OTHER/fixture-repository'}},{args,display:undefined}]){const f=await fixture({operation,...v});assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);assert.equal(f.calls.filter(c=>c.options.method==='POST').length,0);}
+});
