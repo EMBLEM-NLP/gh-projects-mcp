@@ -202,3 +202,16 @@ test('DATE field review displays only matching exact custom field and rejects su
  const f=await fixture({operation,args,display});assert.equal(f.els.summary.textContent,'Project FIXTURE #22 · Create one DATE field: Implemented');assert.equal(f.els.approve.disabled,false);
  for(const bad of [{...display,name:'Completed'},{...display,dataType:'TEXT'},{...display,number:23},{...display,projectId:'bad'},undefined]){const x=await fixture({operation,args,display:bad});assert.equal(x.els.approve.disabled,true);assert.equal(x.els.deny.disabled,true);assert.equal(x.calls.filter(c=>c.options.method==='POST').length,0);}
 });
+
+test('exact TABLE creation review names the ordered columns and fails closed on any changed shape',async()=>{
+ const operation='gh_project_view_create',fields=['PVTF_NOTES','PVTSSF_STATUS'];
+ const args={owner:'FIXTURE',number:22,views:[{name:'<New table>',layout:'table',visibleFieldIds:fields}]};
+ const display={operation,owner:'FIXTURE',number:22,projectId:'PVT_DISPOSABLE',newView:'<New table>',layout:'TABLE_LAYOUT',filter:'',sort:'None',group:'None',position:'Append after existing views',expectedPosition:'append',beforeViewOrder:['PVTV_DEFAULT','PVTV_CONTROL'],controlViewId:'PVTV_CONTROL',visibleFieldIds:fields,orderedFields:[{id:fields[0],name:'<Notes>'},{id:fields[1],name:'Status'}]};
+ const good=await fixture({operation,args,display});assert.match(good.els.summary.textContent,/Create one table view: <New table>.*<Notes>.*Status.*Blank filter.*Append/);assert.equal(good.els.approve.disabled,false);assert.equal(good.calls.length,1);
+ for(const bad of [{...display,newView:'wrong'},{...display,layout:'BOARD_LAYOUT'},{...display,filter:'status:Todo'},{...display,orderedFields:[...display.orderedFields].reverse()},{...display,position:'First'},{...display,beforeViewOrder:['PVTV_DEFAULT']},{...display,group:'Status'},undefined]){
+  const f=await fixture({operation,args,display:bad});assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);assert.equal(f.calls.filter(c=>c.options.method==='POST').length,0);
+ }
+ for(const bad of [{...args,pruneGhostViews:true},{...args,views:[{...args.views[0],filter:''}]},{...args,views:[{...args.views[0],visibleFieldIds:[...fields].reverse()}]},{...args,views:[...args.views,...args.views]}]){
+  const f=await fixture({operation,args:bad,display});assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);assert.equal(f.calls.filter(c=>c.options.method==='POST').length,0);
+ }
+});

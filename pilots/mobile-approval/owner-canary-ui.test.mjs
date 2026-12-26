@@ -115,3 +115,18 @@ test('DATE field create action is distinct, exact and rejects mixed or arbitrary
   const q=await setup({...state,configuredActions:actions});assert.equal(q.els.actionList.children.length,0);assert.equal(q.reqs.length,1);
  }
 });
+
+test('stable owner page only prepares one exact view-create action without automatic approval',async()=>{
+ const action={id:'view-create',title:'Create one new table view',viewName:'<New table>',projectNumber:22,layout:'Table',filter:'Blank',sort:'None',group:'None',position:'Append after existing views',existingViewsUnchanged:true,visibleFieldIds:['PVTF_NOTES','PVTSSF_STATUS'],orderedFields:[{id:'PVTF_NOTES',name:'<Notes>'},{id:'PVTSSF_STATUS',name:'Status'}],intentState:null,requiresFreshPreflight:true};
+ const state={...ownerState,configuredActions:[action]};
+ const good=await setup(state);const [label,button]=good.els.actionList.children[0].children;
+ assert.match(label.textContent,/Project #22.*<New table>.*<Notes>.*Status.*Blank filter.*Append/);assert.equal(button.disabled,false);assert.equal(good.reqs.length,1);
+ good.setResponse((url)=>url.endsWith('/prepare')?{status:'awaiting-operator-review',id:path.slice('/approval/'.length),approvalUrl:origin+path,expiresAt:180000,mutated:false}:{...goodState,pending:origin+path,pendingExpiresAt:180000});
+ async function click(){await button.onclick();}
+ const goodState={...state,diagnostic:'REVIEW_PREPARED'};
+ await click();assert.equal(good.reqs.filter(x=>x.opts.method==='POST').length,1);assert.deepEqual(JSON.parse(good.reqs.find(x=>x.opts.method==='POST').opts.body),{action:'view-create'});assert.equal(good.els.pending.hidden,false);
+ for(const bad of [{...action,layout:'Board'},{...action,filter:'status:Todo'},{...action,orderedFields:[...action.orderedFields].reverse()},{...action,position:'First'},{...action,field:'Implemented'},{...action,existingViewsUnchanged:false}]){
+  const f=await setup({...state,configuredActions:[bad]});assert.equal(f.els.actionList.children.length,0);assert.equal(f.reqs.length,1);
+ }
+ const mixed=await setup({...state,configuredActions:[action,{id:'date-1',title:'Other',field:'Implemented',date:'2026-12-25',intentState:null,requiresFreshPreflight:true}]});assert.equal(mixed.els.actionList.children.length,0);
+});

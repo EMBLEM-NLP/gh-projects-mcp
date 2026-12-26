@@ -24,10 +24,13 @@ function validDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.
 const dateActionId=x=>typeof x==='string'&&/^date-[12]$/.test(x);
 const labelActionId=x=>x==='label-assignment';
 const dateFieldActionId=x=>x==='date-field-create';
+const viewCreateActionId=x=>x==='view-create';
+const viewCreateActionValid=a=>Object.keys(a).sort().join(',')==='existingViewsUnchanged,filter,group,id,intentState,layout,orderedFields,position,projectNumber,requiresFreshPreflight,sort,title,viewName,visibleFieldIds'&&a.title==='Create one new table view'&&typeof a.viewName==='string'&&a.viewName.trim()===a.viewName&&a.viewName.length>0&&a.viewName.length<=1024&&Number.isSafeInteger(a.projectNumber)&&a.projectNumber>0&&a.layout==='Table'&&a.filter==='Blank'&&a.sort==='None'&&a.group==='None'&&a.position==='Append after existing views'&&a.existingViewsUnchanged===true&&Array.isArray(a.visibleFieldIds)&&a.visibleFieldIds.length===2&&new Set(a.visibleFieldIds).size===2&&Array.isArray(a.orderedFields)&&a.orderedFields.length===2&&a.orderedFields.every((f,i)=>f&&Object.keys(f).sort().join(',')==='id,name'&&/^PVT[A-Z]*_[A-Za-z0-9_-]+$/.test(f.id)&&f.id===a.visibleFieldIds[i]&&typeof f.name==='string'&&f.name.trim().length>0&&f.name.length<=1024);
 const actionValid=a=>a&&typeof a==='object'&&!Array.isArray(a)&&typeof a.title==='string'&&a.title.trim().length>0&&a.title.length<=1024&&a.requiresFreshPreflight===true&&[null,'claimed','uncertain','verified','unavailable'].includes(a.intentState)&&(
  (dateActionId(a.id)&&['Implemented','Completed'].includes(a.field)&&validDate(a.date)&&!Object.hasOwn(a,'labelName')&&!Object.hasOwn(a,'issueNumber')&&!Object.hasOwn(a,'fieldName')&&!Object.hasOwn(a,'dataType'))||
  (labelActionId(a.id)&&a.issueNumber===3&&a.labelName==='canary-label-qualification-v1'&&!Object.hasOwn(a,'field')&&!Object.hasOwn(a,'date')&&!Object.hasOwn(a,'fieldName')&&!Object.hasOwn(a,'dataType'))||
- (dateFieldActionId(a.id)&&['Implemented','Completed'].includes(a.fieldName)&&a.dataType==='DATE'&&!Object.hasOwn(a,'labelName')&&!Object.hasOwn(a,'issueNumber')&&!Object.hasOwn(a,'field')&&!Object.hasOwn(a,'date')));
+ (dateFieldActionId(a.id)&&['Implemented','Completed'].includes(a.fieldName)&&a.dataType==='DATE'&&!Object.hasOwn(a,'labelName')&&!Object.hasOwn(a,'issueNumber')&&!Object.hasOwn(a,'field')&&!Object.hasOwn(a,'date'))||
+ (viewCreateActionId(a.id)&&viewCreateActionValid(a)));
 function showActions(s,version){
  const isOwner=Object.hasOwn(s,'configuredActions')||Object.hasOwn(s,'proposalQuarantined');
  g('connectorInstructions').hidden=isOwner;
@@ -35,7 +38,7 @@ function showActions(s,version){
  if(!isOwner)return;
  g('ownerActions').hidden=false;
  const a=s.configuredActions;
- if(!Array.isArray(a)||a.length<1||a.length>2||!a.every(actionValid)||(a.some(x=>labelActionId(x.id)||dateFieldActionId(x.id))&&a.length!==1)||new Set(a.map(x=>x.id)).size!==a.length||typeof s.proposalQuarantined!=='boolean'){
+ if(!Array.isArray(a)||a.length<1||a.length>2||!a.every(actionValid)||(a.some(x=>labelActionId(x.id)||dateFieldActionId(x.id)||viewCreateActionId(x.id))&&a.length!==1)||new Set(a.map(x=>x.id)).size!==a.length||typeof s.proposalQuarantined!=='boolean'){
   g('actionState').textContent='Configured action state is unconfirmed. No proposal can be prepared.';return;
  }
  const unsettled=a.some(x=>['claimed','uncertain','unavailable'].includes(x.intentState));
@@ -47,9 +50,9 @@ function showActions(s,version){
  g('actionState').textContent=blocked?'Session quarantined or outcome unconfirmed. Do not prepare another action. Check independent owner evidence.':waiting?'One review is pending or its state is unconfirmed. No other action can be prepared.':preparing?'Preparing one review; wait for confirmation.':s.enrolled!==true?'Enroll the owner passkey before preparing an action.':'Choose one fixed action. A separate exact passkey decision is required.';
  for(const entry of a){
   const row=document.createElement('div'),label=document.createElement('p'),button=document.createElement('button');
-  const assignment=labelActionId(entry.id),createField=dateFieldActionId(entry.id);
-  label.textContent=(createField?'Create custom DATE field '+entry.fieldName:assignment?'Issue #'+entry.issueNumber+': '+entry.title+' · Add label '+entry.labelName:entry.title+' · '+entry.field+' = '+entry.date)+' · '+(entry.intentState===null?'Ready for fresh preflight':entry.intentState);
-  button.type='button';button.textContent=createField?'Prepare review: create DATE field '+entry.fieldName:assignment?'Prepare review: add label '+entry.labelName:'Prepare review: '+entry.field+' '+entry.date;
+  const assignment=labelActionId(entry.id),createField=dateFieldActionId(entry.id),createView=viewCreateActionId(entry.id);
+  label.textContent=(createView?'Project #'+entry.projectNumber+': Create table view '+entry.viewName+' · Ordered columns: '+entry.orderedFields.map(f=>f.name+' ('+f.id+')').join(' → ')+' · Blank filter · No sorting/grouping · Append; existing views unchanged':createField?'Create custom DATE field '+entry.fieldName:assignment?'Issue #'+entry.issueNumber+': '+entry.title+' · Add label '+entry.labelName:entry.title+' · '+entry.field+' = '+entry.date)+' · '+(entry.intentState===null?'Ready for fresh preflight':entry.intentState);
+  button.type='button';button.textContent=createView?'Prepare review: create table view '+entry.viewName:createField?'Prepare review: create DATE field '+entry.fieldName:assignment?'Prepare review: add label '+entry.labelName:'Prepare review: '+entry.field+' '+entry.date;
   button.disabled=!canPrepare||entry.intentState!==null;
   const id=entry.id;
   button.onclick=async()=>{

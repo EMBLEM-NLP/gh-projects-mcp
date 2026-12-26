@@ -53,14 +53,14 @@ export async function createFixedViewCreatePlan({target,readState}={}){
 export function viewCreateMutation(target){target=exactTarget(target);return 'mutation ExactViewCreate($project:ID!,$title:String!){createProjectV2View(input:{projectId:$project,name:$title,layout:TABLE_LAYOUT,configuration:{visibleFieldIds:'+JSON.stringify(target.visibleFieldIds)+'}}){projectV2View{id name number layout filter}}}';}
 export function createFixedViewCreateWriter({plan,target,backend,journal,delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  target=exactTarget(target);
- if(plan?.operation!==op||![plan.validate,plan.read,backend?.gql,journal?.state,delay].every(f=>typeof f==='function')||plan.display?.projectId!==target.projectId||plan.display.newView!==target.newName||!eq(plan.display.visibleFieldIds,target.visibleFieldIds))fail('fixed plan, native backend and durable journal required');
+ if(plan?.operation!==op||![plan.validate,plan.read,journal?.state,delay].every(f=>typeof f==='function')||![backend?.gql,backend?.gqlWithApprovalDeadline].some(f=>typeof f==='function')||plan.display?.projectId!==target.projectId||plan.display.newView!==target.newName||!eq(plan.display.visibleFieldIds,target.visibleFieldIds))fail('fixed plan, native backend and durable journal required');
  const document=viewCreateMutation(target),flags=['-f','project='+target.projectId,'-f','title='+target.newName];let attempted=false;
  return async(name,args,approvalDeadline)=>{
   if(attempted)fail('already attempted');
   assertApprovalDeadline(approvalDeadline);plan.validate(name,args);
   if(await journal.state(plan.intentKey)!=='claimed'||(await plan.read()).before!==true||await journal.state(plan.intentKey)!=='claimed'||attempted)fail('durable approval or baseline changed');
   assertApprovalDeadline(approvalDeadline);attempted=true;
-  const native=await backend.gql(document,...flags),v=native?.data?.createProjectV2View?.projectV2View;
+  const native=typeof backend.gqlWithApprovalDeadline==='function'?await backend.gqlWithApprovalDeadline(document,flags,approvalDeadline):await backend.gql(document,...flags);const v=native?.data?.createProjectV2View?.projectV2View;
   if(!v||Object.keys(v).length!==5||Object.hasOwn(native,'errors')&&(!Array.isArray(native.errors)||native.errors.length)||!id(v.id,'PVTV')||v.name!==target.newName||!Number.isSafeInteger(v.number)||v.number<=1||v.layout!=='TABLE_LAYOUT'||!Object.hasOwn(v,'filter')||!(v.filter===null||v.filter===''))return{ok:false};
   for(const ms of [0,1000,2500,5000]){if(ms)await delay(ms);try{const proof=await plan.read();if(proof.after===true&&proof.viewId===v.id&&proof.viewNumber===v.number)return{ok:true,viewId:v.id};}catch{}}
   return{ok:false};
