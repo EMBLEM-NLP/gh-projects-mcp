@@ -5,13 +5,13 @@ import {test} from 'node:test';
 const HTML=readFileSync(new URL('./review.html',import.meta.url),'utf8');
 const script=HTML.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const id='00000000-0000-4000-8000-000000000000';
-async function fixture({secure=true,expiry=2000,fail='none',receipt='executed',expireAfterPasskey=false,display,operation='fixture',args={value:'example'}}={}){
- let now=1000; const calls=[];const events={};const els=Object.fromEntries(['details','status','summary','approve','deny'].map(k=>[k,{textContent:'',disabled:true,addEventListener(n,fn){events[k]=fn}}]));
+async function fixture({secure=true,expiry=2000,fail='none',receipt='executed',expireAfterPasskey=false,display,operation='fixture',args={value:'example'},postGate,passkeyGate,ownerStatus={pending:null,diagnostic:'DECISION_EXECUTED'}}={}){
+ let now=1000; const calls=[];const events={},timers=new Map();let timerId=0;const els=Object.fromEntries(['details','status','summary','approve','deny','clock','recover','recovery'].map(k=>[k,{textContent:'',disabled:true,addEventListener(n,fn){events[k]=fn}}]));
  const bytes=new Uint8Array([1]).buffer;const credential={type:'public-key',id:'AQ',rawId:bytes,getClientExtensionResults:()=>({}),response:{clientDataJSON:bytes,authenticatorData:bytes,signature:bytes,userHandle:null}};
  class FakeDate extends Date {static now(){return now;}}
- const context={document:{getElementById:k=>els[k]},location:{pathname:'/approval/'+id},window:{isSecureContext:secure,PublicKeyCredential:true},Date:FakeDate,Uint8Array,atob,btoa,navigator:{credentials:{get:async({publicKey})=>{assert.equal(publicKey.userVerification,'required');if(fail==='passkey')throw Error('SECRET vendor diagnostic');if(expireAfterPasskey)now=3000;return credential}}},fetch:async(path,options)=>{calls.push({path,options});if(options.method==='POST'){if(fail==='network')throw Error('SECRET network diagnostic');return {ok:fail!=='http',json:async()=>({status:receipt})};}return {ok:fail!=='load',json:async()=>({name:operation,arguments:args,display,expiresAt:expiry,options:{challenge:'AQ',allowCredentials:[{id:'AQ'}]}})};}};
+ const context={document:{getElementById:k=>els[k]},location:{origin:'https://fixture.example.ts.net:8444',pathname:'/approval/'+id},window:{isSecureContext:secure,PublicKeyCredential:true},Date:FakeDate,setTimeout(fn){timers.set(++timerId,fn);return timerId},clearTimeout(n){timers.delete(n)},URL,Uint8Array,atob,btoa,navigator:{credentials:{get:async({publicKey})=>{assert.equal(publicKey.userVerification,'required');if(fail==='passkey')throw Error('SECRET vendor diagnostic');if(passkeyGate)await passkeyGate;if(expireAfterPasskey)now=3000;return credential}}},fetch:async(path,options)=>{calls.push({path,options});if(path==='/api/canary/status'){if(ownerStatus===null)throw Error('SECRET owner diagnostic');return {ok:true,json:async()=>ownerStatus};}if(options.method==='POST'){if(postGate)await postGate;if(fail==='network')throw Error('SECRET network diagnostic');return {ok:fail!=='http',json:async()=>({status:receipt})};}return {ok:fail!=='load',json:async()=>({name:operation,arguments:args,display,expiresAt:expiry,options:{challenge:'AQ',allowCredentials:[{id:'AQ'}]}})};}};
  await vm.runInNewContext('(async()=>{'+script+'})()',context);
- return {els,events,calls};
+ return {els,events,calls,advance(ms){now+=ms;const due=[...timers.values()];timers.clear();for(const fn of due)fn();}};
 }
 const scenarios=[
  ['insecure page', {secure:false},null,/Review not ready/,0],
@@ -27,7 +27,7 @@ const scenarios=[
  ['verified denial',{receipt:'denied'},'deny',/Server confirmed: denied/,2],
  ['ISO expiry',{expiry:'1970-01-01T00:00:02.000Z'},'approve',/Server confirmed: approved/,2]
 ];
-for(const [name,opts,decision,pattern,count] of scenarios)test(name,async()=>{const f=await fixture(opts);if(decision)await f.events[decision]();assert.match(f.els.status.textContent,pattern,name);assert.doesNotMatch(f.els.status.textContent,/SECRET/);assert.equal(f.calls.length,count,name);assert.equal(f.els.approve.disabled,true,name);assert.equal(f.els.deny.disabled,true,name);if(count===2){assert.equal(f.calls[1].path,'/api/operator/review/'+id+'/decision');assert.equal(JSON.parse(f.calls[1].options.body).decision,decision);assert.equal(f.calls[1].options.credentials,'same-origin');}});
+for(const [name,opts,decision,pattern,count] of scenarios)test(name,async()=>{const f=await fixture(opts);if(decision)await f.events[decision]();assert.match(f.els.status.textContent,pattern,name);assert.doesNotMatch(f.els.status.textContent,/SECRET/);assert.equal(f.calls.length,count,name);assert.equal(f.els.approve.disabled,true,name);assert.equal(f.els.deny.disabled,true,name);if(count===2){assert.equal(f.calls[1].path,'/api/operator/review/'+id+'/decision');assert.equal(JSON.parse(f.calls[1].options.body).decision,decision);assert.equal(f.calls[1].options.credentials,'same-origin');assert.equal(f.calls[1].options.redirect,'error');}});
 test('ready state does not mutate',async()=>{const f=await fixture();assert.match(f.els.status.textContent,/Review ready.*No decision sent/);assert.equal(f.calls.length,1);assert.equal(f.els.approve.disabled,false);assert.ok(HTML.includes('standalone Safari'));});
 
 const displayCases=[
@@ -56,4 +56,49 @@ test('invalid display metadata does not invent a headline or send a decision',as
   assert.equal(f.calls.length,1);
   assert.deepEqual(JSON.parse(f.els.details.textContent).display,display);
  }
+});
+
+test('local review countdown updates and disables both buttons at expiry without sending a decision',async()=>{
+ const f=await fixture({expiry:6000});
+ assert.match(f.els.clock.textContent,/5s/);f.advance(3000);assert.match(f.els.clock.textContent,/2s/);
+ f.advance(2000);assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);assert.match(f.els.status.textContent,/Review expired/);assert.equal(f.calls.length,1);
+});
+
+test('pre-submit passkey wait keeps live countdown; post-expiry credential never submits',async()=>{
+ let release;const passkeyGate=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,passkeyGate});const pending=f.events.approve();await new Promise(setImmediate);
+ assert.match(f.els.status.textContent,/Waiting for passkey/);f.advance(2000);assert.match(f.els.clock.textContent,/3s/);f.advance(3000);assert.match(f.els.status.textContent,/Review expired/);
+ release();await pending;assert.equal(f.calls.length,1);assert.equal(f.els.approve.disabled,true);
+});
+test('submission switches to local elapsed wait, continues past expiry and stops only on exact receipt',async()=>{
+ let release;const postGate=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,postGate});f.advance(2000);assert.match(f.els.clock.textContent,/3s/);
+ const pending=f.events.approve();await new Promise(setImmediate);
+ assert.match(f.els.clock.textContent,/Submitted 0s ago.*not backend progress/);f.advance(8000);assert.match(f.els.clock.textContent,/Submitted 8s ago/);
+ assert.doesNotMatch(f.els.status.textContent,/Review expired/);assert.equal(f.calls.length,2);
+ await f.events.deny();await f.events.approve();assert.equal(f.calls.length,2);
+ release();await pending;assert.match(f.els.status.textContent,/Server confirmed: approved/);assert.match(f.els.clock.textContent,/Local submission wait: 8s.*Exact server response received/);
+ const frozen=f.els.clock.textContent;f.advance(10000);assert.equal(f.els.clock.textContent,frozen);assert.equal(f.els.recover.hidden,true);assert.equal(f.calls.length,2);
+});
+test('read-only recovery recognizes same exact pending id, never global diagnostic as receipt',async()=>{
+ for(const ownerStatus of [
+  {pending:'https://fixture.example.ts.net:8444/approval/'+id,pendingExpiresAt:9000,diagnostic:'REVIEW_LOADED'},
+  {pending:'https://evil.test/approval/'+id,pendingExpiresAt:9000,diagnostic:'DECISION_EXECUTED'},
+  {pending:null,diagnostic:'DECISION_EXECUTED'},null]){
+   const f=await fixture({fail:'network',ownerStatus});await f.events.approve();assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);assert.equal(f.els.recover.hidden,false);
+   assert.match(f.els.clock.textContent,/Exact server outcome not confirmed/);await f.events.recover();
+   assert.equal(f.calls.length,3);assert.equal(f.calls[2].path,'/api/canary/status');assert.equal(f.calls[2].options.method,undefined);assert.equal(f.calls[2].options.credentials,'same-origin');assert.equal(f.calls[2].options.redirect,'error');
+   if(ownerStatus?.pending?.includes('fixture.example'))assert.match(f.els.recovery.textContent,/exact review still pending.*does not confirm/);
+   else assert.match(f.els.recovery.textContent,/does not prove execution or denial|status not confirmed/);
+   assert.doesNotMatch(f.els.recovery.textContent,/SECRET|Server confirmed: approved/);
+   assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);await f.events.approve();assert.equal(f.calls.filter(c=>c.options.method==='POST').length,1);
+  }
+});
+
+test('expiry during passkey is irreversible locally even if wall clock rolls backward',async()=>{
+ let release;const passkeyGate=new Promise(r=>release=r);
+ const f=await fixture({expiry:6000,passkeyGate});const pending=f.events.approve();await new Promise(setImmediate);
+ f.advance(5000);assert.match(f.els.status.textContent,/Review expired/);f.advance(-4000);
+ release();await pending;assert.match(f.els.status.textContent,/Review expired.*No decision sent/);assert.equal(f.calls.length,1);assert.equal(f.calls[0].options.redirect,'error');
+ assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);
 });
