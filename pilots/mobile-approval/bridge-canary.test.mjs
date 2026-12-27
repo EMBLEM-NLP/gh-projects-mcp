@@ -2,7 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {createOperatorReviewHandler} from './operator-routes.mjs';
-import {createStatusApprovalBridge} from './bridge-canary.mjs';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createApprovalProposalSurface} from '../../lib/approval-proposal-surface.mjs';
+import {compareHostBindings} from '../../test/fixtures/host-binding-evidence.mjs';
+import {openCanaryJournal} from './canary-journal.mjs';
+import {openCredentialStore} from './credential-store.mjs';
+import {createBoundStatusApprovalBridge,createStatusApprovalBridge} from './bridge-canary.mjs';
 import {createFixedStatusWriter,STATUS_MUTATION} from './fixed-status-writer.mjs';
 import {GitHubApiBackend} from '../../lib/github-backend.mjs';
 import {generateKeyPairSync,createHash,sign,randomBytes} from 'node:crypto';
@@ -57,3 +64,103 @@ test('real signed approval forwards original deadline through fixed native API f
   await assert.rejects(f.request(),/already claimed/);
  }
 });
+
+// No transport, issuer or genuine enrollment. Distinct opaque channels for
+// the same fixture account. Equality only vetoes drift, never grants a call.
+const digest=x=>sha(JSON.stringify(x)).toString('hex');
+const tools=JSON.parse(readFileSync(new URL('../../contracts/tools.json',import.meta.url),'utf8')).tools;
+const scope=[target.owner,target.projectId,target.itemId,target.fieldId,target.from,target.to];
+const intent=digest(['status-canary-v1',...scope]);
+test('bound status requires a host commitment and observer',()=>{
+ for(const [pin,observe] of [[undefined,()=>null],['bad',()=>null],[intent,undefined]])
+  assert.throws(()=>createBoundStatusApprovalBridge({},pin,observe),/host binding required/);
+});
+for(const fault of ['verified','before','async','sessionDigest','clientId','releaseDigest','after-claim','final','readback','lost-ack']){
+ test('proposal through bound status and durable decision: '+fault,async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'bound-status-'));
+  let store,journal,value=target.from,readbacks=0,writers=0,atBoundary=0;
+  const open=()=>{
+   store=openCredentialStore(dir);
+   const db=openCanaryJournal(dir);
+   journal={...db,async claim(key){
+    const ok=await db.claim(key);
+    if(fault==='after-claim')drift('clientId');
+    return ok;
+   }};
+  };
+  const close=()=>{store?.close();store=null;journal?.close();journal=null;};
+  t.after(()=>{close();rmSync(dir,{recursive:true,force:true});});
+  open();
+  assert.equal(await store.storeCredential(ctx,{id,publicKey,counter:0}),true);
+  const channel=Object.freeze({clientId:'fixture-mcp',session:'fixture-caller'});
+  const expected=Object.freeze({version:'host-binding-v1',issuer:'fixture.invalid',...ctx,
+   clientId:channel.clientId,sessionDigest:digest(channel.session),releaseDigest:digest('fixture-release'),
+   scopeDigest:digest(scope),actionDigest:digest([op,args]),issuedAt:10,expiresAt:60010});
+  const pin=digest(expected),now=()=>10,wire=[];
+  let current=Object.freeze({...expected});
+  const drift=k=>{current=Object.freeze({...current,[k]:k==='clientId'?'other':digest('other')});};
+  const observe=()=>fault==='async'?Promise.reject(Error('unavailable')):
+   compareHostBindings(expected,current,now()).comparison==='EQUAL'?digest(current):null;
+  async function readCurrent(){
+   if(fault==='before')drift('sessionDigest');
+   if(wire.length){readbacks++;if(fault==='readback')drift('sessionDigest');}
+   return {...target,valueType:'single_select',optionIds:[target.from,target.to],value};
+  }
+  function start(){
+   const writer=createFixedStatusWriter({target,journal,readCurrent,backend:{gql(...request){
+    atBoundary++;
+    if(fault==='final')drift('releaseDigest');
+    if(observe()!==pin)throw Error('host changed at fake transport');
+    wire.push(request);value=target.to;
+    if(fault==='lost-ack')throw Error('lost acknowledgement');
+    return {data:{updateProjectV2ItemFieldValue:{projectV2Item:{id:target.itemId}}}};
+   }}});
+   const bridge=createBoundStatusApprovalBridge({origin,rpID,...ctx,target,journal,now,readCurrent,
+    authenticateCaller:s=>s===caller?ctx:null,authenticateOperator:s=>s===operator?ctx:null,
+    getCredential:store.getCredential,commitCounter:store.commitCounter,
+    writeOnce:(...xs)=>{writers++;return writer(...xs);},
+    generateAuthenticationOptions,verifyAuthenticationResponse},pin,observe);
+   const surface=createApprovalProposalSurface({protectedTools:tools,protectedRead:assert.fail,
+    authenticatedSession:s=>s===channel?caller:null,bridge});
+   return {bridge,propose:(s=channel)=>surface.call({name:op,arguments:args},s)};
+  }
+  const {bridge,propose}=start();
+  await assert.rejects(propose(operator),/authenticated caller/);
+  if(fault==='before'||fault==='async'){
+   await assert.rejects(propose(),/host binding/);
+   assert.equal((await store.getCredential(ctx)).counter,0);
+   assert.deepEqual([await journal.state(intent),writers,atBoundary,wire.length],[null,0,0,0]);
+   return;
+  }
+  const info=JSON.parse((await propose()).content[0].text),rid=new URL(info.approvalUrl).pathname.split('/').at(-1);
+  assert.equal(info.mutated,false);assert.equal(wire.length,0);
+  await assert.rejects(bridge.review(caller,rid),/authenticated host/);
+  const v=await bridge.review(operator,rid);
+  assert.equal(v.scopeFingerprint,digest([principal,audience,...scope,'host-binding-v1',pin]));
+  assert.equal(v.options.challenge,Buffer.from(v.digest,'hex').toString('base64url'));
+  const decision={decision:'approve',assertion:signed(v)};
+  const decide=()=>bridge.decide(operator,rid,decision);
+  if(fault.endsWith('Digest')||fault==='clientId'){
+   drift(fault);await assert.rejects(decide(),/host binding/);
+   assert.equal((await store.getCredential(ctx)).counter,1);
+   assert.deepEqual([await journal.state(intent),writers,atBoundary,wire.length],[null,0,0,0]);
+   await assert.rejects(decide(),/unknown/);return;
+  }
+  const result=await decide(),terminal=fault==='verified'?'verified':'uncertain';
+  assert.equal(result.status,terminal==='verified'?'executed':'uncertain');
+  assert.equal(result.retryAllowed,false);
+  const attempts=fault==='after-claim'?0:1,sends=fault==='final'?0:attempts;
+  assert.deepEqual([writers,atBoundary],[attempts,attempts]);
+  assert.deepEqual(wire,sends?[[STATUS_MUTATION,'-f','project=P','-f','item=I','-f','field=F','-f','option=PROGRESS']]:[]);
+  assert.equal(readbacks,sends);
+  assert.equal(result.readback,sends&&fault!=='readback'?target.to:null);
+  assert.equal(await journal.state(intent),terminal);
+  close();open();
+  assert.equal((await store.getCredential(ctx)).counter,1);
+  assert.equal(await journal.state(intent),terminal);
+  const restarted=start();
+  await assert.rejects(restarted.bridge.decide(operator,rid,decision),/unknown/);
+  await assert.rejects(restarted.propose(),/already claimed/);
+  assert.deepEqual([writers,atBoundary,wire.length],[attempts,attempts,sends]);
+ });
+}

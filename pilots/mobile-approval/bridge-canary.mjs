@@ -3,6 +3,7 @@
 // Never register the operator decision API as a model-facing tool.
 import {callerSnapshot,snapshotData} from '../../lib/host-evidence.mjs';
 import {createHash} from 'node:crypto';
+import {types} from 'node:util';
 import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
@@ -11,7 +12,20 @@ const op='gh_project_item_edit';
 const keys=['projectId','itemId','fieldId','valueType','value'];
 const nonempty=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-export function createStatusApprovalBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,reviewProgress}={}){
+// Pilot-only additional restriction. This commitment never establishes identity.
+// Use a fresh host-bound instance per caller session. The transport must also
+// enforce continuity synchronously at its own final send boundary.
+export function createBoundStatusApprovalBridge(config,expected,observe){
+ if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected)||typeof observe!=='function')deny('host binding required');
+ return buildStatusBridge(config,()=>{
+  const observed=observe();
+  if(types.isPromise(observed))observed.catch(()=>{}); // Fail closed on asynchronous evidence.
+  if(observed!==expected)deny('host binding unavailable or changed');
+  return expected;
+ });
+}
+export function createStatusApprovalBridge(config={}){return buildStatusBridge(config);}
+function buildStatusBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,reviewProgress}={},binding){
  const u=new URL(origin);
  if(u.origin!==origin||u.protocol!=='https:'||u.hostname!==rpID||!nonempty(principal)||!nonempty(audience)||typeof journal?.claim!=='function'||typeof journal?.finish!=='function'||typeof journal?.state!=='function'||![authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse].every(f=>typeof f==='function'))deny('trusted host configuration required');
  const {owner,projectId,itemId,fieldId,from,to}=target??{};
@@ -38,7 +52,9 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
   exactArgs(a.name,a.arguments);
   const v=await read();
   if(v.value!==from)deny('precondition no longer matches');
-  return {allowed:true,fingerprint:hash([principal,audience,owner,projectId,itemId,fieldId,from,to])};
+  const scope=[principal,audience,owner,projectId,itemId,fieldId,from,to];
+  if(binding)scope.push('host-binding-v1',binding());
+  return {allowed:true,fingerprint:hash(scope)};
  }
  // Only this callback is able to invoke the backend through the consumed
  // WebAuthn gate. Any uncertain result is terminal, even if readback matches.
@@ -50,12 +66,13 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
    assertApprovalDeadline(approvalDeadline);
    report('executing');
    if(await journal.state(intentKey)!=='claimed')deny('status claim unavailable');
+   binding?.();
    assertApprovalDeadline(approvalDeadline);
    const r=snapshotData(await writeOnce(name,a,approvalDeadline),['ok','itemId'],true);
    ack=r?.ok===true&&r.itemId===itemId;
   }catch{}
   let observed=null;
-  try{report('readback');observed=(await read()).value;}catch{}
+  try{report('readback');const v=await read();binding?.();observed=v.value;}catch{}
   const result=ack&&observed===to?'verified':'uncertain';
   let persisted=false;try{persisted=await journal.finish(intentKey,result)===true&&await journal.state(intentKey)===result;}catch{}
   return {status:persisted?result:'uncertain',observed,retryAllowed:false};
