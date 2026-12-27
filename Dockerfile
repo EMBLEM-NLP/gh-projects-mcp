@@ -10,6 +10,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server-http.mjs ./
 COPY lib/ ./lib/
+COPY contracts/tools.json ./contracts/tools.json
 ARG GH_PROJECTS_BUILD_SHA
 ARG GH_PROJECTS_BUILT_AT
 ENV GH_PROJECTS_BUILD_SHA=$GH_PROJECTS_BUILD_SHA GH_PROJECTS_BUILT_AT=$GH_PROJECTS_BUILT_AT

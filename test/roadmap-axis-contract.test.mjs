@@ -11,6 +11,7 @@ import {prepareProjectOperation} from '../lib/project-operation-policy.mjs';
 import {validateRoadmapAxisEdit,readRoadmapDateFields} from '../lib/roadmap-axis-contract.mjs';
 const read={owner:'fixture',number:1,roadmapDateFieldsViewId:'PVTV_FIXTURE'};
 const write={owner:'fixture',number:1,viewName:'Fixture Roadmap',viewId:'PVTV_FIXTURE',roadmapDateFields:{expected:{startFieldId:'PVTF_START',targetFieldId:null},requested:{startFieldId:'PVTF_START',targetFieldId:'PVTF_END'}}};
+function denied(r){assert.equal(r.isError,true);assert.equal(JSON.parse(r.content[0].text).code,'OPERATION_DENIED');}
 function unavailable(r){assert.equal(r.isError,true);const v=JSON.parse(r.content[0].text);assert.equal(v.code,'capability_unavailable');assert.equal(v.capability,'browser-ui:roadmapDateFields');assert.notEqual(v.ok,true);}
 test('exact exclusive schema accepts one axis only; generic policy denies browser axis',()=>{
  assert.deepEqual(validateRoadmapAxisEdit(write),write);
@@ -35,15 +36,15 @@ test('raw MCP and SDK exact schema refuse browser-only axes without approved hos
   const sdk=projectsClient(client);
   for(const name of ['gh_project_view','gh_project_views_list'])unavailable(await sdk.call(name,read));
   await assert.rejects(sdk.call('gh_project_view_edit',write),/approval/i);
-  unavailable(await sdk.call('gh_project_view_edit',write,{approve:p=>p.arguments.roadmapDateFields.requested.targetFieldId==='PVTF_END'}));
+  denied(await sdk.call('gh_project_view_edit',write,{approve:p=>p.arguments.roadmapDateFields.requested.targetFieldId==='PVTF_END'}));
   assert.equal((await sdk.list()).length,61);
  } finally {await client.close();await server.close();}
 });
 test('actual stdio API-backend SDK and loopback HTTP SDK share capability refusal',async()=>{
  const stdio=await connectProjects({env:{...process.env,GH_PROJECTS_BACKEND:'api',GH_PROJECTS_TOKEN:'fixture-placeholder'}});
- try{unavailable(await stdio.call('gh_project_view',read));unavailable(await stdio.call('gh_project_view_edit',write,{approve:()=>true}));}finally{await stdio.close();}
+ try{unavailable(await stdio.call('gh_project_view',read));denied(await stdio.call('gh_project_view_edit',write,{approve:()=>true}));}finally{await stdio.close();}
  const server=await startHttpServer({host:'127.0.0.1',port:0,log:()=>{},makeBackend:()=>({kind:'api'})});
- let c;try{c=await connectProjects({url:`http://127.0.0.1:${server.address().port}/mcp`,token:'fixture-only'});unavailable(await c.call('gh_project_views_list',read));unavailable(await c.call('gh_project_view_edit',write,{approve:()=>true}));}finally{if(c)await c.close();await new Promise(resolve=>server.close(resolve));}
+ let c;try{c=await connectProjects({url:`http://127.0.0.1:${server.address().port}/mcp`,token:'fixture-only'});unavailable(await c.call('gh_project_views_list',read));denied(await c.call('gh_project_view_edit',write,{approve:()=>true}));}finally{if(c)await c.close();await new Promise(resolve=>server.close(resolve));}
 });
 test('actual CLI uses same schema and cannot bypass browser gate with approve flag',()=>{
  const opts={encoding:'utf8',env:{...process.env,GH_PROJECTS_BACKEND:'api',GH_PROJECTS_TOKEN:'fixture-placeholder'},timeout:15000};
@@ -52,7 +53,7 @@ test('actual CLI uses same schema and cannot bypass browser gate with approve fl
  const r=spawnSync(process.execPath,['scripts/projects.mjs','call','gh_project_view'],{...opts,input:JSON.stringify(read)});
  assert.equal(r.status,1);unavailable(JSON.parse(r.stdout));
  const w=spawnSync(process.execPath,['scripts/projects.mjs','call','gh_project_view_edit','--approve-write'],{...opts,input:JSON.stringify(write)});
- assert.equal(w.status,1);unavailable(JSON.parse(w.stdout));
+ assert.equal(w.status,1);denied(JSON.parse(w.stdout));
 });
 
 test('trusted observer receipt is exact scoped and wrapped without guessing unsupported dates',async()=>{
