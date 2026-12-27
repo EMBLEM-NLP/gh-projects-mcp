@@ -120,6 +120,30 @@ test('actual exact label assignment review headline and full identity without ac
 const progressPath='/api/operator/review/'+id+'/progress';
 const progressRow=(stage,sequence,observedAt=1000,expiry=6000,overrides={})=>({id,stage,sequence,observedAt,expiresAt:expiry,terminal:['verified','uncertain','denied','unconfirmed','expired'].includes(stage),...overrides});
 const flush=()=>new Promise(setImmediate);
+const noClaim='No server stage has confirmed a claim yet.';
+const claimed='The last confirmed server stage indicates a recorded claim. Approval expiry is not an execution timeout.';
+const ended='Terminal server stage observed. Do not resubmit.';
+const waiting=(seconds,evidence)=>`Submitted ${seconds}s ago (local elapsed time, not backend progress). ${evidence} Waiting for the original decision response.`;
+test('pending clock uses only confirmed stages and never decides the original POST',async()=>{
+ for(const [stage,sequence,label] of [
+  ['prepared',1,noClaim],['decision_received',2,noClaim],['signed_verified',3,noClaim],
+  ['journal_claimed',4,claimed],['executing',5,claimed],['readback',5,claimed],
+  ['verified',7,ended],['uncertain',5,ended],['denied',3,ended],['unconfirmed',4,ended],['expired',2,ended]
+ ]){
+  let release;const postGate=new Promise(r=>release=r);
+  const f=await fixture({expiry:6000,progressAvailable:true,postGate,fail:'network',progressResponses:[progressRow(stage,sequence,stage==='expired'?6000:1000),null]});
+  const pending=f.events.approve();await flush();
+  assert.equal(f.els.clock.textContent,waiting(0,label),stage);
+  f.advance(8000);await flush();
+  assert.equal(f.els.clock.textContent,waiting(8,label),stage);
+  assert.equal(f.els.approve.disabled,true);assert.equal(f.els.deny.disabled,true);
+  assert.match(f.els.status.textContent,/Submitting decision/);
+  release();await pending;
+  assert.equal(f.els.clock.textContent,'Local submission wait: 8s. Exact server outcome not confirmed.');
+  assert.doesNotMatch(f.els.status.textContent,/Server confirmed: approved/);
+  assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+ }
+});
 test('exact progress polling displays server stages and timestamps without changing original POST receipt or resubmitting',async()=>{
  let release;const postGate=new Promise(r=>release=r);
  const f=await fixture({expiry:6000,progressAvailable:true,postGate,progressResponses:[progressRow('prepared',1),progressRow('executing',5,2500),progressRow('readback',6,4000),progressRow('verified',7,5500)]});
@@ -151,7 +175,7 @@ test('progress unavailable stops polling but local elapsed continues, explicit e
  let release;const postGate=new Promise(r=>release=r);
  const f=await fixture({expiry:6000,fail:'network',progressAvailable:true,postGate,progressResponses:[null,progressRow('uncertain',7,2500)]});
  const pending=f.events.approve();await flush();assert.match(f.els['server-progress'].textContent,/Exact progress unavailable/);
- f.advance(4000);await flush();assert.match(f.els.clock.textContent,/Submitted 4s ago/);assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
+ f.advance(4000);await flush();assert.equal(f.els.clock.textContent,waiting(4,noClaim));assert.equal(f.calls.filter(x=>x.path===progressPath).length,1);
  release();await pending;assert.match(f.els.status.textContent,/submission attempted.*not confirmed/);
  await f.events.recover();assert.equal(f.calls.filter(x=>x.path===progressPath).length,2);assert.match(f.els['server-progress'].textContent,/uncertain outcome/);
  assert.doesNotMatch(f.els.status.textContent,/Server confirmed/);assert.equal(f.calls.filter(x=>x.path==='/api/canary/status').length,0);

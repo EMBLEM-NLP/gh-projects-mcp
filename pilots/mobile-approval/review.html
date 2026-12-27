@@ -52,6 +52,7 @@ async function readProgress(manual){
   const r=await Promise.race([response.json(),timeoutFailure]);if(generation!==progressGeneration)return;
   if(!validateProgress(r)){progressLocked=true;recover.disabled=true;recover.hidden=true;stopProgress('Exact progress rejected because review identity or sequence did not match. Do not resubmit.');return;}
   progressRecord=Object.freeze({...r});serverProgress.hidden=false;serverProgress.textContent=stageText(progressRecord);
+  if(phase==='submitted')renderSubmissionClock();
   if(r.terminal){stopProgress();recover.disabled=true;recover.hidden=true;return;}
  }catch{
   if(generation!==progressGeneration)return;
@@ -80,6 +81,13 @@ const elapsedNow=()=>typeof performance==='undefined'?Date.now():performance.now
 const seconds=ms=>Math.max(0,Math.floor(ms/1000))+'s';
 function stopTimer(){clearTimeout(timer);timer=undefined;}
 function elapsedLabel(){return seconds(elapsedNow()-submittedAt);}
+function renderSubmissionClock(){
+ const evidence=progressRecord?.terminal?'Terminal server stage observed. Do not resubmit.'
+  :['journal_claimed','executing','readback'].includes(progressRecord?.stage)
+   ?'The last confirmed server stage indicates a recorded claim. Approval expiry is not an execution timeout.'
+   :'No server stage has confirmed a claim yet.';
+ clock.textContent='Submitted '+elapsedLabel()+' ago (local elapsed time, not backend progress). '+evidence+' Waiting for the original decision response.';
+}
 function showRecovery(){if(progressEnabled){recover.textContent='Refresh exact review progress (read-only)';if(progressRecord?.terminal||progressLocked){recover.hidden=true;recover.disabled=true;return;}}recover.hidden=false;recover.disabled=false;}
 function finishSubmission(unknown){
  stopTimer();stopProgress(progressEnabled&&!progressLocked&&!progressRecord?.terminal?(unknown?'Automatic checks stopped; original decision outcome unconfirmed.':'Automatic checks stopped on decision response; displayed stage is the last server observation.'):undefined);phase='terminal';outcomeUnknown=unknown;
@@ -157,7 +165,7 @@ try{
  }
  function elapsed(){
   stopTimer();if(phase!=='submitted')return;
-  clock.textContent='Submitted '+elapsedLabel()+' ago. Waiting for exact server response (local elapsed time, not backend progress).';
+  renderSubmissionClock();
   timer=setTimeout(elapsed,1000);
  }
  countdown();
