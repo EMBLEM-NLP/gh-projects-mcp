@@ -13,7 +13,7 @@ const views=[{id:'VIEW1',number:1,name:'Fixture, "quoted"',layout:'TABLE_LAYOUT'
 const statusUpdates=[{id:'STATUS1',status:'ON_TRACK',body:'=HYPERLINK("https://example.invalid")\nfixture',startDate:null,targetDate:null,createdAt:'2026-12-25T00:00:00Z',updatedAt:'2026-12-25T00:00:00Z'},{id:'STATUS2',status:'COMPLETE',body:'control',startDate:null,targetDate:null,createdAt:'2026-12-25T00:00:00Z',updatedAt:'2026-12-25T00:00:00Z'}];
 const items=[{id:'ITEM1',type:'DRAFT_ISSUE',isArchived:false,content:{__typename:'DraftIssue',id:'D1',title:'=1+1'},status:{optionId:'todo',name:'Todo'}},{id:'ITEM2',type:'ISSUE',isArchived:true,content:{__typename:'Issue',id:'I1',number:2,title:'Issue fixture',state:'OPEN',url:'https://github.com/FIXTURE/disposable/issues/2',parent:{id:'I0',number:1,url:'https://github.com/FIXTURE/disposable/issues/1'},subIssuesSummary:{completed:1,total:2,percentCompleted:50}},status:null},{id:'ITEM3',type:'PULL_REQUEST',isArchived:false,content:{__typename:'PullRequest',id:'PR1',number:3,title:'PR fixture',prState:'MERGED',url:'https://github.com/FIXTURE/disposable/pull/3'},status:{optionId:'todo',name:'Todo'}}];
 const keys=['fields','views','statusUpdates','items'],data={fields,views,statusUpdates,items},args={owner:target.owner,number:22,pageSize:1,archive:'all'};
-function make(mode='',limits={}){
+function make(mode='',limits={},source=data){
  let calls=[],auths=0,identities=0; const gql=async(q,...flags)=>{
   calls.push(q);assert.match(q,/^query /);assert.doesNotMatch(q,/mutation/);
   if(mode==='backend timeout')return new Promise(()=>{});
@@ -30,7 +30,7 @@ function make(mode='',limits={}){
   const key=keys.find(k=>q===pageQuery(k,archive));assert.ok(key);
   const limit=Number(flags.find(x=>x.startsWith('size=')).slice(5)),start=Number(flags.find(x=>x.startsWith('cursor='))?.slice(7)??0);
   assert.ok(flags.includes('id='+target.projectId));
-  let rows=structuredClone(data[key]).filter(x=>key!=='items'||archive==='all'||x.isArchived===(archive==='archived'));
+  let rows=structuredClone(source[key]).filter(x=>key!=='items'||archive==='all'||x.isArchived===(archive==='archived'));
   if(mode==='cycle'&&key==='views')rows=Array.from({length:4},(_,i)=>({...rows[0],id:'C'+i,number:i+1}));
   if(mode==='empty archived'&&key==='items')rows=[];
   if(mode==='duplicate status'&&key==='fields')rows.push({...rows[0],id:'DUPLICATE_STATUS'});
@@ -118,4 +118,68 @@ test('bounded asynchronous backend timeout returns typed denial and latches serv
  const f=make('backend timeout',{maxDurationMs:30});
  const r=await f.run('owner',args);assert.deepEqual(r,{ok:false,status:'DENIED',reason:'TIME_LIMIT'});assert.equal(f.calls.length,1);
  assert.deepEqual(await f.run('owner',args),r);assert.equal(f.calls.length,1);
+});
+
+// Exercise the signed host's budget in the mock guard only. Its signed payload stays fixed.
+const budget={maxRows:99,maxPages:20,maxResponseBytes:262144,maxOutputBytes:524288,maxDurationMs:30000};
+const limited={ok:false,status:'DENIED',reason:'OUTPUT_LIMIT'};
+async function compare(source){
+ const f=make('',budget,source);
+ const result=await f.run('owner',{...args,format:'json',statusField:'Status'});
+ assert.equal(fallback,0);
+ assert.equal(network,0);
+ return {result,calls:f.calls};
+}
+function inventory(count,updates=statusUpdates){
+ return {...data,statusUpdates:updates,views:Array.from({length:count},(_,i)=>({...views[0],id:'VIEW'+(i+1),number:i+1}))};
+}
+for(const [count,updates] of [[10,statusUpdates],[11,[]]]){
+ test('20 reads include both identity checks with '+updates.length+' status updates',async()=>{
+  const {result,calls}=await compare(inventory(count,updates));
+  assert.equal(result.status,'COMPLETE');
+  assert.equal(result.projectionOnly,true);
+  assert.equal(calls.length,20);
+  assert.deepEqual(calls.slice(0,2),[PRIVATE_EXPORT_IDENTITY,projectQuery]);
+  assert.equal(calls.at(-1),PRIVATE_EXPORT_IDENTITY);
+  const over=await compare(inventory(count+1,updates));
+  assert.deepEqual(over.result,limited);
+  assert.equal(over.calls.length,20);
+  assert.equal(over.calls.filter(q=>q===PRIVATE_EXPORT_IDENTITY).length,1);
+ });
+}
+test('two fields plus 98 views exceed the aggregate cap on the first views page',async()=>{
+ const at=await compare(inventory(97));
+ assert.deepEqual(at.result,limited);
+ assert.equal(at.calls.length,20); // 99 announced so far, then exhausted the request budget
+ const over=await compare(inventory(98));
+ assert.deepEqual(over.result,limited);
+ assert.equal(over.calls.length,5);
+ assert.equal(over.calls.at(-1),pageQuery('views','all'));
+});
+test('serialized page accepts 262144 UTF-8 bytes and refuses one more',async()=>{
+ const source=structuredClone(data);
+ source.views[0].name='é';
+ const page=await make('',budget,source).gql(pageQuery('views','all'),'-f','id='+target.projectId,'-F','size=1');
+ source.views[0].name+='x'.repeat(budget.maxResponseBytes-Buffer.byteLength(JSON.stringify(page)));
+ assert.equal((await compare(source)).result.status,'COMPLETE');
+ source.views[0].name+='x';
+ const over=await compare(source);
+ assert.deepEqual(over.result,limited);
+ assert.equal(over.calls.length,5);
+});
+test('comparison JSON accepts 524288 UTF-8 bytes and refuses one more without returning partial data',async()=>{
+ const source=structuredClone(data);
+ for(const update of source.statusUpdates)update.body='é'.repeat(80000);
+ source.views[0].name='v';
+ const initial=await compare(source);
+ assert.equal(initial.result.status,'COMPLETE');
+ source.views[0].name+='x'.repeat(budget.maxOutputBytes-Buffer.byteLength(initial.result.content));
+ const at=await compare(source);
+ assert.equal(at.result.status,'COMPLETE');
+ assert.equal(Buffer.byteLength(at.result.content),524288);
+ assert.ok(at.result.content.length<524288);
+ source.views[0].name+='x';
+ const over=await compare(source);
+ assert.deepEqual(over.result,limited);
+ assert.equal(over.calls.length,at.calls.length-1);
 });
