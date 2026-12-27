@@ -67,3 +67,22 @@ test('CLI tools, quote, offline invocation and explicit-denied invocation',()=>{
   const r=cli(['call','gh_resource_links'],JSON.stringify({resources:[{kind:'repo',owner:'EMBLEM-NLP',repo:'gh-projects-mcp'}]}));assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/github.com/);
   const d=cli(['call','gh_project_create'],JSON.stringify({owner:'example',title:'blocked'}));assert.equal(d.status,1);assert.equal(d.stdout,'');
 });
+
+test('private export stays discoverable but never reaches a permissive backend', async () => {
+  const name = 'gh_project_export';
+  assert.equal(describeTool(name).access, 'locked');
+  assert.equal(toolCatalog().filter(t => t.access === 'read').length, 21);
+  for (const coalesceReads of [false, true]) {
+    const f = fake();
+    const c = projectsClient(f, {coalesceReads});
+    assert.equal((await c.list()).length, 61);
+    let approvals = 0;
+    f.listTools = async () => assert.fail('export must stop before discovery');
+    const args = {owner:'FIXTURE',number:1};
+    const approve = () => { approvals++; return true; };
+    await Promise.all([{}, {approve}, {approve}].map(options =>
+      assert.rejects(c.call(name, args, options), /Private export is locked/)));
+    assert.equal(approvals, 0);
+    assert.equal(f.calls.length, 0);
+  }
+});

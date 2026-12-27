@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -30,7 +32,7 @@ async function fixture(run, inject = () => false) {
     clients.push(c);
     return c;
   };
-  try { await run(connect,hits); }
+  try { await run(connect,hits,`http://127.0.0.1:${server.address().port}/mcp`); }
   finally {
     await Promise.all(clients.map(c=>c.close()));
     server.closeAllConnections();
@@ -114,4 +116,35 @@ test('custom fetch excludes setup, session streaming, batches, and unknown paylo
     json('tools/call',{name:'not-a-read'}),{method:'POST',body:'not-json'}];
   for (const init of inputs) assert.equal((await f('unused',init)).status,429);
   assert.equal(calls,inputs.length);
+});
+
+test('legacy HTTP server receives no private export, including concurrent approved calls', async () => {
+  await fixture(async (connect, hits) => {
+    const client = await connect();
+    const before = hits.length;
+    const run = () => client.call('gh_project_export', {owner:'FIXTURE',number:1}, {approve:()=>true});
+    await Promise.all([assert.rejects(run(), /Private export is locked/),
+      assert.rejects(run(), /Private export is locked/)]);
+    assert.equal(hits.length, before);
+    assert.ok(!hits.some(hit => hit.name === 'gh_project_export'));
+    await client.call('gh_resource_links', read());
+    assert.equal(hits.filter(h => h.method === 'tools/call').length, 1);
+  });
+});
+
+test('CLI refuses export before connecting, even with --approve-write', async () => {
+  await fixture(async (_connect, hits, url) => {
+    for (const flags of [[], ['--approve-write']]) {
+      const child = spawn(process.execPath, ['scripts/projects.mjs','call','gh_project_export',...flags], {
+        env: {GH_PROJECTS_MCP_URL:url, GH_PROJECTS_MCP_TOKEN:'fixture-only'}, timeout:5000,
+      });
+      const closed = once(child, 'close');
+      let output = '';
+      child.stdout.on('data', data => { output += data; });
+      child.stdin.end(JSON.stringify({owner:'FIXTURE',number:1}));
+      assert.equal((await closed)[0], 1);
+      assert.equal(output, '');
+    }
+    assert.equal(hits.length, 0);
+  });
 });

@@ -22,6 +22,7 @@ try {
   else if (command === 'recommend' && !name && !flag) output(recommend(input()));
   else if (command === 'revenue' && !name && !flag) output(revenueScenario(input()));
   else if (command === 'call' && name && (!flag || flag === '--approve-write')) {
+    if (describeTool(name).access === 'locked') throw new Error('Private export is locked');
     const args = input();
     client = await connectProjects({url:process.env.GH_PROJECTS_MCP_URL,token:process.env.GH_PROJECTS_MCP_TOKEN});
     const result = await client.call(name,args,{approve:()=>flag==='--approve-write'});
