@@ -50,6 +50,33 @@ const preload = `
   for (const type of [GitHubApiBackend, GhCliBackend]) {
     for (const method of ['gh','gql','rest','graphql']) type.prototype[method] = stop;
   }
+  // The child imports from the image only, after all send guards are installed.
+  // Missing/invalid policy must still let the held HTTP server report its denial.
+  if (${mode === 'valid'}) {
+    const { default: assert } = await import('node:assert/strict');
+    const { readdirSync, lstatSync } = await import('node:fs');
+    const allowed = [
+      'audited-date-field-create.mjs',
+      'audited-disposable-issue-lifecycle.mjs',
+      'audited-draft-conversion-host.mjs',
+      'audited-label-assignment.mjs',
+      'audited-label-host.mjs',
+      'audited-membership-host.mjs',
+      'audited-subissue-link.mjs',
+      'membership-conversion-plan.mjs',
+      'membership-conversion-reader.mjs',
+      'membership-conversion-writer.mjs',
+    ];
+    assert.ok(lstatSync('pilots').isDirectory());
+    assert.deepEqual(readdirSync('pilots'), ['mobile-approval']);
+    assert.ok(lstatSync('pilots/mobile-approval').isDirectory());
+    assert.deepEqual(readdirSync('pilots/mobile-approval').sort(), allowed);
+    for (const name of allowed) assert.ok(lstatSync('pilots/mobile-approval/' + name).isFile());
+    const { createExactWriteGate } = await import(${JSON.stringify(pathToFileURL(resolve('lib/exact-write-gate.mjs')).href)});
+    const { createOperatorDecisionVerifier } = await import(${JSON.stringify(pathToFileURL(resolve('lib/operator-decision-verifier.mjs')).href)});
+    assert.throws(() => createExactWriteGate(), /trusted host integration missing/);
+    assert.throws(() => createOperatorDecisionVerifier(), /Trusted operator keys required/);
+  }
   let observed = false;
   GitHubApiBackend.prototype.gh = function(...args) {
     if (${mode!=='valid'} || observed || this.token !== 'offline-fixture' ||

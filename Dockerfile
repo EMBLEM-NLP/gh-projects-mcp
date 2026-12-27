@@ -12,6 +12,18 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server-http.mjs ./
 COPY lib/ ./lib/
 COPY contracts/tools.json ./contracts/tools.json
+# Exact gate import closure only. No mobile launcher, credentials or registration.
+COPY pilots/mobile-approval/audited-date-field-create.mjs \
+     pilots/mobile-approval/audited-disposable-issue-lifecycle.mjs \
+     pilots/mobile-approval/audited-draft-conversion-host.mjs \
+     pilots/mobile-approval/audited-label-assignment.mjs \
+     pilots/mobile-approval/audited-label-host.mjs \
+     pilots/mobile-approval/audited-membership-host.mjs \
+     pilots/mobile-approval/audited-subissue-link.mjs \
+     pilots/mobile-approval/membership-conversion-plan.mjs \
+     pilots/mobile-approval/membership-conversion-reader.mjs \
+     pilots/mobile-approval/membership-conversion-writer.mjs \
+     ./pilots/mobile-approval/
 ARG GH_PROJECTS_BUILD_SHA
 ARG GH_PROJECTS_BUILT_AT
 ENV GH_PROJECTS_BUILD_SHA=$GH_PROJECTS_BUILD_SHA GH_PROJECTS_BUILT_AT=$GH_PROJECTS_BUILT_AT
