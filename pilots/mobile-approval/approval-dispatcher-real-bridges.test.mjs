@@ -30,7 +30,7 @@ test('real bridge composition: same store, signed distinct actions, denied/alter
  const target={owner:'FIXTURE',projectId:'PVT_STATUS',itemId:'PVTI_STATUS',fieldId:'PVTF_STATUS',from:'TODO',to:'IN_PROGRESS'};
  const statusArgs={projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',value:target.to};
  let current=target.from;
- const statusBridge=createStatusApprovalBridge({...config,target,readCurrent:async()=>({owner:target.owner,projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',optionIds:[target.from,target.to],value:current}),writeOnce:async(name,args)=>{assert.deepEqual(args,statusArgs);writes.push(name);current=args.value;return {ok:true};}});
+ const statusBridge=createStatusApprovalBridge({...config,target,readCurrent:async()=>({owner:target.owner,projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',optionIds:[target.from,target.to],value:current}),writeOnce:async(name,args)=>{assert.deepEqual(args,statusArgs);writes.push(name);current=args.value;return {ok:true,itemId:target.itemId};}});
  const draftTarget={owner:'FIXTURE',number:42,projectId:'PVT_DRAFT',title:'Disposable draft',body:'fixture only',status:'Todo'};
  const draftArgs={owner:draftTarget.owner,number:draftTarget.number,title:draftTarget.title,body:draftTarget.body};
  const items=[],rows=[];const encode=v=>({content:[{type:'text',text:JSON.stringify(v)}]});

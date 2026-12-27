@@ -20,7 +20,7 @@ function setup({loseAck=false,noChange=false,expireOnClaim=false,withFixedNative
  let value='TODO',counter=0,calls=0,reads=0,t=Date.now(),scopeBad=false,claimed=false;
  const journal={claim:async()=>{if(claimed)return false;claimed='claimed';if(expireOnClaim)t+=61_000;return true;},finish:async(k,result)=>{claimed=result;return true;},state:async()=>claimed||null};
  const readCurrent=async()=>{reads++;if(expireDuringNativeRead&&claimed==='claimed')t+=61_000;return{...target,owner:scopeBad?'wrong':target.owner,valueType:'single_select',optionIds:['TODO','PROGRESS'],value};};
- const fakeWrite=async(n,a)=>{assert.equal(n,op);assert.deepEqual(a,args);calls++;if(!noChange)value='PROGRESS';if(loseAck)throw Error('ack lost');return{ok:true};};
+ const fakeWrite=async(n,a)=>{assert.equal(n,op);assert.deepEqual(a,args);calls++;if(!noChange)value='PROGRESS';if(loseAck)throw Error('ack lost');return{ok:true,itemId:target.itemId};};
  const writeOnce=withFixedNative?createFixedStatusWriter({target,journal,readCurrent,backend:new GitHubApiBackend({token:'SYNTHETIC_FIXTURE_ONLY',request({body}){
   assert.equal(body.query,STATUS_MUTATION);assert.deepEqual(body.variables,{project:target.projectId,item:target.itemId,field:target.fieldId,option:target.to});
   calls++;value=target.to;return {data:{updateProjectV2ItemFieldValue:{projectV2Item:{id:target.itemId}}}};

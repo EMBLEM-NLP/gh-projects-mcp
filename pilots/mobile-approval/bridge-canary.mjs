@@ -1,6 +1,7 @@
 // Status-only connector integration candidate. No network listener or live backend.
 // Host callbacks must be supplied by authenticated transport and exact GitHub reads.
 // Never register the operator decision API as a model-facing tool.
+import {callerSnapshot,snapshotData} from '../../lib/host-evidence.mjs';
 import {createHash} from 'node:crypto';
 import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
@@ -20,7 +21,7 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
  // Deliberately independent of review/request/session IDs and process lifetime.
  const intentKey=hash(['status-canary-v1',owner,projectId,itemId,fieldId,from,to]);
  const same=c=>c?.principal===principal&&c?.audience===audience;
- async function verified(auth,session){if(!same(await auth(session)))deny('authenticated host context required');return ctx;}
+ async function verified(auth,session){if(!same(callerSnapshot(await auth(session))))deny('authenticated host context required');return ctx;}
  function exactArgs(name,raw){
   if(name!==op)deny('only status canary eligible');
   const a=prepareProjectOperation(name,raw).arguments;
@@ -45,11 +46,18 @@ export function createStatusApprovalBridge({origin,rpID,principal,audience,targe
   exactArgs(name,a);assertApprovalDeadline(approvalDeadline);
   if(await journal.claim(intentKey)!==true)deny('intent already claimed or journal unavailable');report('journal_claimed');
   let ack=false;
-  try{assertApprovalDeadline(approvalDeadline);report('executing');const r=await writeOnce(name,a,approvalDeadline);ack=r?.ok===true;}catch{}
+  try{
+   assertApprovalDeadline(approvalDeadline);
+   report('executing');
+   if(await journal.state(intentKey)!=='claimed')deny('status claim unavailable');
+   assertApprovalDeadline(approvalDeadline);
+   const r=snapshotData(await writeOnce(name,a,approvalDeadline),['ok','itemId'],true);
+   ack=r?.ok===true&&r.itemId===itemId;
+  }catch{}
   let observed=null;
   try{report('readback');observed=(await read()).value;}catch{}
   const result=ack&&observed===to?'verified':'uncertain';
-  let persisted=false;try{persisted=await journal.finish(intentKey,result)===true;}catch{}
+  let persisted=false;try{persisted=await journal.finish(intentKey,result)===true&&await journal.state(intentKey)===result;}catch{}
   return {status:persisted?result:'uncertain',observed,retryAllowed:false};
  }
  const flow=createMobileApprovalWorkflow({origin,rpID,now,ttlMs,getCredential,commitCounter,resolveScope,invoke,generateAuthenticationOptions,verifyAuthenticationResponse,reviewProgress});

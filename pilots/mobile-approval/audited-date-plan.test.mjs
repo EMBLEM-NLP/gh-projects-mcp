@@ -124,7 +124,7 @@ function withSharedStatus(x){
  let current=target.from,writes=0,reads=0;
  const bridge=createStatusApprovalBridge({...x.config,target,readCurrent:async()=>{
   reads++;return {owner:target.owner,projectId:target.projectId,itemId:target.itemId,fieldId:target.fieldId,valueType:'single_select',optionIds:[target.from,target.to],value:current};
- },writeOnce:async(n,a)=>{assert.equal(n,'gh_project_item_edit');assert.deepEqual(a,expected);writes++;current=a.value;return {ok:true};}});
+ },writeOnce:async(n,a)=>{assert.equal(n,'gh_project_item_edit');assert.deepEqual(a,expected);writes++;current=a.value;return {ok:true,itemId:target.itemId};}});
  const entry=Object.freeze({operation:'gh_project_item_edit',validate(n,a){if(n!=='gh_project_item_edit')throw Error('scope');assert.deepEqual(a,expected);return expected;},bridge});
  const plans=[{entry,expectedArguments:expected},{entry:x.entry,expectedArguments:args}];
  const create=()=>createFixedOwnerPlanRegistry({plans,origin,now:x.config.now,maxTtlMs:100});

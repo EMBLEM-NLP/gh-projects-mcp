@@ -1,5 +1,7 @@
 // Offline candidate for trusted owner host composition. No listener, connector,
 // tokens, enrollment or approval issuance. Bind this exact writer before reuse.
+import {types} from 'node:util';
+import {snapshotData} from '../../lib/host-evidence.mjs';
 import {createHash} from 'node:crypto';
 import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 const reject=m=>{throw Error('Fixed status writer denied: '+m)};
@@ -9,7 +11,10 @@ const operation='gh_project_item_edit';
 // Same key as the status bridge, independent of process/review IDs.
 export function createFixedStatusWriter({target,readCurrent,backend,journal}={}){
  const {owner,projectId,itemId,fieldId,from,to}=target??{};
- if(![owner,projectId,itemId,fieldId,from,to].every(non)||from===to||typeof readCurrent!=='function'||typeof backend?.gql!=='function'||typeof journal?.state!=='function')reject('trusted fixed status binding required');
+ if(![owner,projectId,itemId,fieldId,from,to].every(non)||from===to||typeof readCurrent!=='function'||!backend||types.isProxy(backend)||typeof journal?.state!=='function')reject('trusted fixed status binding required');
+ const gql=backend.gql;
+ if(typeof gql!=='function'||types.isAsyncFunction(gql))reject('synchronous status backend required');
+ const send=Function.prototype.bind.call(gql,backend);
  const intentKey=createHash('sha256').update(JSON.stringify(['status-canary-v1',owner,projectId,itemId,fieldId,from,to])).digest('hex');
  const expected=Object.freeze({projectId,itemId,fieldId,valueType:'single_select',value:to});
  let nativeStarted=false;
@@ -19,13 +24,18 @@ export function createFixedStatusWriter({target,readCurrent,backend,journal}={})
   if(await journal.state(intentKey)!=='claimed')reject('durable status claim required');
   const fresh=await readCurrent({owner,projectId,itemId,fieldId});
   if(fresh?.owner!==owner||fresh.projectId!==projectId||fresh.itemId!==itemId||fresh.fieldId!==fieldId||fresh.valueType!=='single_select'||fresh.value!==from||!Array.isArray(fresh.optionIds)||!fresh.optionIds.includes(from)||!fresh.optionIds.includes(to))reject('status precondition changed after claim');
+  if(await journal.state(intentKey)!=='claimed')reject('durable status claim changed during read');
   // The native GhCliBackend/GitHubApiBackend gql method is synchronous;
   // no await, queue or retry may intervene between this check and dispatch.
   assertApprovalDeadline(deadline);
   if(nativeStarted)reject('native status invocation already consumed');
   nativeStarted=true;
-  const r=await backend.gql(STATUS_MUTATION,'-f','project='+projectId,'-f','item='+itemId,'-f','field='+fieldId,'-f','option='+to);
-  if(r?.errors?.length||r?.data?.updateProjectV2ItemFieldValue?.projectV2Item?.id!==itemId)reject('native status acknowledgement identity mismatch');
+  const r=send(STATUS_MUTATION,'-f','project='+projectId,'-f','item='+itemId,'-f','field='+fieldId,'-f','option='+to);
+  if(types.isPromise(r)){r.catch(()=>{});reject('asynchronous status acknowledgement');}
+  const data=snapshotData(r,['data'],true)?.data;
+  const update=snapshotData(data,['updateProjectV2ItemFieldValue'],true)?.updateProjectV2ItemFieldValue;
+  const item=snapshotData(update,['projectV2Item'],true)?.projectV2Item;
+  if(snapshotData(item,['id'],true)?.id!==itemId)reject('native status acknowledgement identity mismatch');
   return {ok:true,itemId};
  };
 }
