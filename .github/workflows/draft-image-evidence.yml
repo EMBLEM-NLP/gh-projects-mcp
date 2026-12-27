@@ -20,14 +20,14 @@ jobs:
           path: collector
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 8e01cfefea5bddbadd82cfad1c3b6f5b2358a74f
+          ref: 85852350e1bc536641d0df583fbad18765039803
           persist-credentials: false
           path: candidate
       - name: Check collector and exact input
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = 8e01cfefea5bddbadd82cfad1c3b6f5b2358a74f
-          test "$(git -C candidate rev-parse HEAD^{tree})" = 852ce1ed7c8bce386d1305245ceb7eef68772811
+          test "$(git -C candidate rev-parse HEAD)" = 85852350e1bc536641d0df583fbad18765039803
+          test "$(git -C candidate rev-parse HEAD^{tree})" = b2b41ecda790d9561c108c6985fface64a1110a6
           test -z "$(git -C candidate status --porcelain)"
           python3 -B -m unittest discover -s collector/test-hosted -p test_draft_image_evidence.py
       - name: Inventory a fresh build without starting or pushing the image
@@ -46,7 +46,7 @@ jobs:
           python3 -B collector/test-hosted/draft_image_evidence.py "$dir" "$RUNNER_TEMP/evidence" "$(git -C collector rev-parse HEAD)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: unsigned-image-metadata-8e01cfef
+          name: unsigned-image-metadata-85852350
           path: ${{ runner.temp }}/evidence/*.json
           if-no-files-found: error
           retention-days: 7
