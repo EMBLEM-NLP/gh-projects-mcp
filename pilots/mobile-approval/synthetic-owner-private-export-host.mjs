@@ -131,7 +131,12 @@ export async function createSyntheticOwnerPrivateExportHost({syntheticOnly,priva
     },within,remaining);
     nativeClaim=false;within();if(response.receipt?.sha256!==expectedProjectionSha||response.receipt?.destination!==destination||!eq(response.receipt?.counts,counts))deny('receipt mismatch');
     const verified=await runWorker(pythonExecutable,{mode:'verify',path:privateDirectory,receipt:response.receipt,...(delay&&['before_verify','after_verify'].includes(delay.stage)?{fixtureDelay:delay}:{})},null,within,remaining);within();await evidence();within();
-    within();if(verified.state!=='VERIFIED'||stateSync()!=='claimed')deny('receipt or claim drift');result='verified';
+    within();if(verified.state!=='VERIFIED'||stateSync()!=='claimed')deny('receipt or claim drift');
+    // The final independent reads can invalidate the earlier worker receipt.
+    // Reopen against the original identities and bytes before journal success.
+    const finalRead=await runWorker(pythonExecutable,{mode:'verify',path:privateDirectory,receipt:response.receipt},null,within,remaining);
+    within();if(finalRead.state!=='VERIFIED'||stateSync()!=='claimed')deny('final receipt or claim drift');
+    result='verified';
    }catch{}finally{nativeClaim=false;}
    if(claimed){try{if(result==='verified'){check();if(stateSync()!=='claimed')result='uncertain'}if(stateSync()!=='claimed'||await journal.finish(intentKey,result)!==true||stateSync()!==result)result='uncertain'}catch{result='uncertain';try{if(stateSync()==='claimed')await journal.finish(intentKey,'uncertain')}catch{}}}
    activeDeadline=null;activeRealStop=null;claimOwned=false;busy=false;

@@ -5,7 +5,7 @@ import {encodeCBOR} from '@levischuck/tiny-cbor';
 import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,mkdirSync,realpathSync,readFileSync,existsSync,rmSync,renameSync,chmodSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,realpathSync,readFileSync,writeFileSync,existsSync,rmSync,renameSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSyntheticOwnerPrivateExportHost,SYNTHETIC_OWNER_EXPORT_TARGET as target,SYNTHETIC_OWNER_EXPORT_INPUT as input} from './synthetic-owner-private-export-host.mjs';
@@ -18,7 +18,7 @@ const p={id:target.projectId,number:target.number,title:'Synthetic owner export'
 const rows={fields:[{id:'SYNTH_FIELD_STATUS',name:'Status',dataType:'SINGLE_SELECT',isIssueField:false,__typename:'ProjectV2SingleSelectField',options:[{id:'SYNTH_TODO',name:'Todo'}]}],views:[{id:'SYNTH_VIEW',number:1,name:'Synthetic table',layout:'TABLE_LAYOUT',filter:''}],statusUpdates:[],items:[{id:'SYNTH_ITEM',type:'DRAFT_ISSUE',isArchived:false,content:{__typename:'DraftIssue',id:'SYNTH_DRAFT',title:'Synthetic only'},status:{optionId:'SYNTH_TODO',name:'Todo'}}]};
 const col=nodes=>({totalCount:nodes.length,complete:true,nodes});
 const bytes=Buffer.from(JSON.stringify({project:{...p,owner:target.owner},scope:{archive:'all',statusField:'Status',statusAvailable:true,unavailableContent:0},...Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,col(v)]))})),expectedProjectionSha=hash(bytes);
-async function fixture(t){
+async function fixture(t,observe=()=>{}){
  const temp=realpathSync(mkdtempSync(join(tmpdir(),'synthetic-owner-export-'))),privateDirectory=join(temp,'dest'),journalDirectory=join(temp,'journal');
  mkdirSync(privateDirectory,{mode:0o700});mkdirSync(journalDirectory,{mode:0o700});const slot=join(privateDirectory,'synthetic-dirfd-export'),slots=[slot];
  let wall=1000,mono=0,counter=0,calls=0,mode='ok',payloadAdvanced=false;
@@ -30,7 +30,7 @@ async function fixture(t){
  authenticateOperator:async s=>s==='owner'?actor:null,getCredential:async()=>({id,publicKey,counter}),commitCounter:async(_ctx,k,old,next)=>{if(mode==='counter'||k!==id||old!==counter)return false;counter=next;return true},
  verifyDestination:async({scope,fingerprint})=>({verified:true,syntheticOnly:true,scopeFingerprint:fingerprint,destination:scope.destination.digest,canonicalPath:scope.destination.path,ownerOnly:true,aclVerified:mode!=='acl',localVolume:true,nonSync:mode!=='sync'}),
  verifyAudit:async({fingerprint})=>({verified:mode!=='audit',syntheticOnly:true,scopeFingerprint:fingerprint,auditId,auditExpiresAt:601000,productionExcluded:true,noExternalReceivers:true,quarantinePreserved:true,readGrantVerified:true}),
- readIndependent:async()=>{if(mode==='latePayload'&&calls===7&&!payloadAdvanced){payloadAdvanced=true;wall+=179600;mono+=179600;}return {...structuredClone(snap),...(mode==='drift'||mode==='afterDrift'&&calls===7?{controls:{changed:true}}:{})}},
+ readIndependent:async()=>{const current=structuredClone(snap);observe(current,slot);if(mode==='latePayload'&&calls===7&&!payloadAdvanced){payloadAdvanced=true;wall+=179600;mono+=179600;}return {...current,...(mode==='drift'||mode==='afterDrift'&&calls===7?{controls:{changed:true}}:{})}},
  backend:{async gql(q,...flags){
    calls++;if(mode==='replacementAttempt'&&calls===1){const db=new DatabaseSync(join(journalDirectory,'canary-intents.sqlite'));try{db.exec('PRAGMA recursive_triggers=OFF');const before=db.prepare("SELECT rowid,* FROM intents").get();assert.throws(()=>db.exec("INSERT OR REPLACE INTO intents(rowid,key,state,claimed_at,finished_at) SELECT rowid,CASE WHEN substr(key,1,1)='0' THEN '1'||substr(key,2) ELSE '0'||substr(key,2) END,'claimed',claimed_at,NULL FROM intents"),/immutable claim/);assert.throws(()=>db.exec("UPDATE OR REPLACE intents SET rowid=rowid+100,state='uncertain',finished_at=claimed_at"),/immutable claim transition/);assert.deepEqual(db.prepare("SELECT rowid,* FROM intents").get(),before);assert.throws(()=>db.exec("INSERT OR REPLACE INTO intents SELECT key,'claimed',claimed_at,NULL FROM intents"),/immutable claim/);}finally{db.close()}}if(mode==='lateRead'&&calls===1){wall+=180001;mono+=180001}assert.match(q,/^query /);assert.doesNotMatch(q,/mutation/i);
    assert(slots.some(s=>existsSync(join(s,'claim.json'))),'exclusive local claim precedes native read');
@@ -132,3 +132,39 @@ test('same-key and same-rowid/new-key replacement, rowid relocation and delete r
  }finally{db.close()}
  assert.equal(await h.status(),'verified');await assert.rejects(f.make(),/durable intent/);
 });
+
+for(const fault of ['inventory drift','slot moved','artifact replaced','receipt changed','claim changed']){
+ test('final inventory callback after independent receipt verification: '+fault,async t=>{
+  let reads=0,retained;
+  const f=await fixture(t,(snapshot,slot)=>{
+   if(!existsSync(join(slot,'complete.json'))||++reads!==2)return;
+   retained=slot;
+   if(fault==='inventory drift')snapshot.complete=false;
+   else if(fault==='slot moved'){
+    retained=slot+'.retained';
+    renameSync(slot,retained);
+   }else if(fault==='artifact replaced'){
+    const file=join(slot,'projection.json');
+    renameSync(file,file+'.retained');
+    writeFileSync(file,bytes,{flag:'wx',mode:0o600});
+   }else{
+    writeFileSync(join(slot,fault==='claim changed'?'claim.json':'complete.json'),'{}',{flag:'r+'});
+   }
+  });
+  const h=await f.make(),review=await h.request('owner');
+  const decision={decision:'approve',assertion:f.signed(review)};
+  const result=await h.decide('owner',review.id,decision);
+  assert.equal(reads,2);
+  assert.equal(f.calls(),7);
+  assert.ok(existsSync(join(retained,'claim.json')));
+  assert.ok(existsSync(join(retained,'complete.json')));
+  assert.deepEqual(readFileSync(join(retained,'projection.json')),bytes);
+  if(fault==='slot moved')assert.equal(existsSync(f.slot),false);
+  const state=await h.status();
+  await assert.rejects(h.decide('owner',review.id,decision));
+  h.close();
+  await assert.rejects(f.make(),/durable intent/);
+  assert.equal(f.calls(),7);
+  assert.deepEqual({result,state},{result:{status:'uncertain',retryAllowed:false,syntheticOnly:true},state:'uncertain'});
+ });
+}
