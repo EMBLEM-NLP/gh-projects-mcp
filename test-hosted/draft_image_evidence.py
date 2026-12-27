@@ -44,6 +44,8 @@ def manifest(archive, image):
         return archive.extractfile(member).read()
 
     def blob(desc):
+        check(type(desc['size']) is int and desc['size'] > 0)
+        check('data' not in desc and 'urls' not in desc)
         digest = desc['digest']
         check(re.fullmatch(r'sha256:[0-9a-f]{64}', digest))
         member = files['blobs/sha256/' + digest[7:]]
@@ -52,39 +54,83 @@ def manifest(archive, image):
         check(sha(data) == digest[7:])
         return data
 
-    def select(index, depth):
-        check(depth <= 2 and index['schemaVersion'] == 2)
+    # This workflow builds one platform. The layout index.json is a transport
+    # wrapper, not an image identity. Only follow verified content descriptors.
+    platform = {'os': 'linux', 'architecture': 'amd64'}
+    unknown = {'os': 'unknown', 'architecture': 'unknown'}
+    check(re.fullmatch(r'sha256:[0-9a-f]{64}', image))
+
+    descriptors = set()
+
+    def select(index, index_id=None):
+        check(index['schemaVersion'] == 2)
+        check(index.get('mediaType', INDEX) == INDEX)
+        check(isinstance(index['manifests'], list))
+        images, attestations = [], []
         for desc in index['manifests']:
-            if desc.get('platform', {}).get('os') == 'unknown':
-                continue
+            check(desc['digest'] not in descriptors)
+            descriptors.add(desc['digest'])
             data = blob(desc)
             obj = json.loads(data, object_pairs_hook=unique)
-            if desc['mediaType'] == INDEX:
-                yield from select(obj, depth + 1)
+            check(desc['mediaType'] == obj['mediaType'] and obj['schemaVersion'] == 2)
+            annotations = desc.get('annotations', {})
+            if desc.get('platform') == unknown:
+                # Never use provenance as identity or retain attestation content.
+                check(desc['mediaType'] == MANIFEST)
+                check(annotations.get('vnd.docker.reference.type') == 'attestation-manifest')
+                attestations.append(annotations['vnd.docker.reference.digest'])
                 continue
-            check(desc['mediaType'] == MANIFEST and obj['schemaVersion'] == 2)
-            # Retain the raw manifest only when it contains digest metadata alone.
-            # No inline data, URLs, annotations, subjects or extension payloads.
-            check(set(obj) == {'schemaVersion', 'mediaType', 'config', 'layers'})
-            check(obj['mediaType'] == MANIFEST)
-            check(obj['config']['mediaType'] == 'application/vnd.oci.image.config.v1+json')
-            for descriptor in [obj['config'], *obj['layers']]:
-                check(set(descriptor) == {'mediaType', 'digest', 'size'})
-                check(type(descriptor['size']) is int and descriptor['size'] > 0)
-            for layer in obj['layers']:
-                check(layer['mediaType'] in {'application/vnd.oci.image.layer.v1.tar' + suffix
-                                             for suffix in ('', '+gzip', '+zstd')})
-            config = json.loads(blob(obj['config']))
-            if config['os'] == 'linux' and config['architecture'] == 'amd64':
-                check(obj['config']['digest'] == image and obj['layers'])
-                for layer in obj['layers']:
-                    blob(layer)
-                yield data
+            check('vnd.docker.reference.type' not in annotations)
+            check('vnd.docker.reference.digest' not in annotations)
+            check(desc.get('platform', platform) == platform)
+            images.append((desc, data, obj))
+        check(len(images) == 1)
+        desc, data, obj = images[0]
+        if desc['mediaType'] == INDEX:
+            check(not attestations and index_id is None)
+            return select(obj, desc['digest'])
+        check(desc['mediaType'] == MANIFEST)
+        check(all(target == desc['digest'] for target in attestations))
+        if index_id:
+            check(desc.get('platform') == platform)
+        return data, validate_platform(obj), index_id
 
-    check(json.loads(read('oci-layout'))['imageLayoutVersion'] == '1.0.0')
-    matches = list(select(json.loads(read('index.json')), 0))
-    check(len(matches) == 1)
-    return matches[0]
+    def validate_platform(obj):
+        # Retain the raw manifest only when it contains digest metadata alone.
+        # No inline data, URLs, annotations, subjects or extension payloads.
+        check(set(obj) == {'schemaVersion', 'mediaType', 'config', 'layers'})
+        check(obj['mediaType'] == MANIFEST)
+        if not isinstance(obj['layers'], list) or not obj['layers']:
+            raise ValueError('Empty or malformed platform layer list')
+        check(obj['config']['mediaType'] == 'application/vnd.oci.image.config.v1+json')
+        for descriptor in [obj['config'], *obj['layers']]:
+            check(set(descriptor) == {'mediaType', 'digest', 'size'})
+            check(type(descriptor['size']) is int and descriptor['size'] > 0)
+        for layer in obj['layers']:
+            check(layer['mediaType'] in {'application/vnd.oci.image.layer.v1.tar' + suffix
+                                         for suffix in ('', '+gzip', '+zstd')})
+        check(obj['config']['digest'] not in descriptors)
+        config = json.loads(blob(obj['config']), object_pairs_hook=unique)
+        check(config['os'] == 'linux' and config['architecture'] == 'amd64')
+        check(config.get('variant', 'v1') == 'v1')
+        rootfs = config['rootfs']
+        check(rootfs['type'] == 'layers' and isinstance(rootfs['diff_ids'], list))
+        check(len(rootfs['diff_ids']) == len(obj['layers']))
+        for layer, diff_id in zip(obj['layers'], rootfs['diff_ids']):
+            check(re.fullmatch(r'sha256:[0-9a-f]{64}', diff_id))
+            blob(layer)
+        return obj['config']['digest']
+
+    check(json.loads(read('oci-layout'), object_pairs_hook=unique)['imageLayoutVersion'] == '1.0.0')
+    root = json.loads(read('index.json'), object_pairs_hook=unique)
+    raw, config_id, index_id = select(root)
+    chain = {'config': config_id, 'manifest': 'sha256:' + sha(raw)}
+    if index_id:
+        chain['index'] = index_id
+    kinds = [kind for kind, digest in chain.items() if image == digest]
+    if len(kinds) != 1:
+        raise ValueError('Inspected image ID does not identify the unique verified platform chain')
+    return raw, chain, kinds[0]
 
 
 def inventory(archive):
@@ -128,7 +174,7 @@ def collect(directory, out, collector):
     check(re.fullmatch('[0-9a-f]{40}', collector))
     image = (directory / 'id').read_text().strip()
     with tarfile.open(directory / 'image.tar') as archive:
-        raw = manifest(archive, image)
+        raw, chain, kind = manifest(archive, image)
     with tarfile.open(directory / 'rootfs.tar') as archive:
         rows, packages, debs = inventory(archive)
     out.mkdir(mode=0o700)
@@ -145,10 +191,13 @@ def collect(directory, out, collector):
                                         components=sorted(components, key=lambda p: p['bom-ref'])))
     write('receipt.json', dict(disposition='HOLD', signature='UNSIGNED', authorization='NONE',
           evidenceAuthentication='UNKNOWN', commit=COMMIT, tree=TREE, collector=collector,
-          platform='linux/amd64', config=image, sha256=hashes,
+          platform='linux/amd64', config=chain['config'], sha256=hashes,
+          inspectedDigest=image, inspectedKind=kind, verifiedDigests=chain,
           scope='Fresh build, Docker export files, app npm manifests and installed dpkg packages only. '
                 'No dependency graph, global toolchain SBOM, attestation or original smoke image.'))
 
 
 if __name__ == '__main__':
     collect(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    receipt = json.loads((Path(sys.argv[2]) / 'receipt.json').read_bytes())
+    print('Verified image digest chain', receipt['inspectedKind'], receipt['verifiedDigests'])
