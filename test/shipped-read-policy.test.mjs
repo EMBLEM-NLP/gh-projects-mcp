@@ -114,3 +114,51 @@ test('HTTP image source layout needs only the pinned contract and locks on absen
     } finally { await server.close(); }
   }
 });
+
+test('native Zod 4 objects reject undeclared keys across the catalog and nested specs', async t => {
+  const server = createMcpServer();
+  t.after(() => server.close());
+  const tools = server._registeredTools;
+  assert.deepEqual(Object.keys(tools).sort(), names.slice().sort());
+  for (const { name, description, inputSchema } of contract.tools) {
+    const tool = tools[name];
+    assert.equal(tool.description, description, name);
+    assert.deepEqual(Object.keys(tool.inputSchema.shape).sort(), Object.keys(inputSchema.properties).sort(), name);
+    const result = tool.inputSchema.safeParse({ unexpectedFixtureKey: true });
+    assert.equal(result.success, false, name);
+    assert.ok(result.error.issues.some(i => i.code === 'unrecognized_keys'), name);
+  }
+  const view = tools.gh_project_view_create.inputSchema;
+  const sort = { fieldId: 'field', direction: 'asc' };
+  const args = { owner: 'fixture', number: 1, views: [{ name: 'Test', sortBy: [sort] }] };
+  assert.equal(view.safeParse(args).success, true);
+  sort.extra = true;
+  assert.equal(view.safeParse(args).success, false);
+  delete sort.extra;
+  args.views[0].extra = true;
+  assert.equal(view.safeParse(args).success, false);
+});
+
+test('native inputs preserve defaults, explicit null, required fields and finite integer bounds', async t => {
+  const server = createMcpServer();
+  t.after(() => server.close());
+  const tools = server._registeredTools;
+  const project = { owner: 'fixture', number: 1 };
+  const snapshot = tools.gh_project_snapshot.inputSchema;
+  assert.deepEqual(snapshot.parse(project), { ...project, limit: 20, statusField: 'Status' });
+  assert.deepEqual(tools.gh_project_export.inputSchema.parse(project),
+    { ...project, archive: 'active', pageSize: 50, statusField: 'Status', format: 'json' });
+  for (const limit of [0, 51, 1.5, Infinity, NaN, null, '1']) {
+    assert.equal(snapshot.safeParse({ ...project, limit }).success, false);
+  }
+  const edit = tools.gh_issue_edit.inputSchema;
+  const issue = { ...project, repo: 'demo', milestoneNumber: null, issueType: null };
+  assert.deepEqual(edit.parse(issue), issue);
+  assert.equal(edit.safeParse(project).success, false);
+  for (const number of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(edit.safeParse({ ...issue, number }).success, false);
+  }
+  assert.equal(edit.safeParse({ ...issue, milestoneNumber: 0 }).success, false);
+  assert.equal(edit.safeParse({ ...issue, issueType: '  ' }).success, false);
+  assert.equal(server.deniedOperations.length, 40);
+});

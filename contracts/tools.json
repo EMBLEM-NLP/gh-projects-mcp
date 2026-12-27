@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
   "toolCount": 61,
@@ -13,6 +13,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -27,6 +28,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -50,6 +52,7 @@
           "number": {
             "description": "Issue number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -189,6 +192,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
                 "type": "integer"
               },
               {
@@ -200,6 +204,7 @@
           "number": {
             "description": "Issue number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -264,6 +269,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -542,6 +548,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -574,6 +581,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -590,10 +598,12 @@
             "type": "string"
           },
           "teamSlug": {
-            "$ref": "#/properties/owner"
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
           },
           "user": {
-            "$ref": "#/properties/owner"
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
           }
         },
         "required": [
@@ -913,6 +923,7 @@
               "duration": {
                 "description": "Default iteration cadence in days",
                 "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
                 "type": "integer"
               },
               "iterations": {
@@ -922,6 +933,7 @@
                     "duration": {
                       "description": "Length in days",
                       "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
                       "type": "integer"
                     },
                     "startDate": {
@@ -1135,6 +1147,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1170,6 +1183,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1356,6 +1370,7 @@
           "number": {
             "description": "Expected project number. Supply with owner.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1448,6 +1463,7 @@
           "limit": {
             "description": "Max rows in the legacy array (default 200). Omit in page mode.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "number": {
@@ -1533,6 +1549,7 @@
           "number": {
             "description": "Expected project number. Supply with owner.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1568,6 +1585,7 @@
           "duration": {
             "description": "Top-level cadence in days; defaults to iterations[0].duration",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "fieldId": {
@@ -1581,6 +1599,7 @@
                 "duration": {
                   "description": "Length in days",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "startDate": {
@@ -1627,6 +1646,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1663,6 +1683,7 @@
         "properties": {
           "limit": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1791,6 +1812,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -2001,6 +2023,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -2163,7 +2186,15 @@
                     ]
                   },
                   "targetFieldId": {
-                    "$ref": "#/properties/roadmapDateFields/properties/expected/properties/startFieldId"
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2173,7 +2204,36 @@
                 "type": "object"
               },
               "requested": {
-                "$ref": "#/properties/roadmapDateFields/properties/expected"
+                "additionalProperties": false,
+                "properties": {
+                  "startFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "startFieldId",
+                  "targetFieldId"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -2295,6 +2355,7 @@
           "number": {
             "description": "Project number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -2339,7 +2400,9 @@
             "type": "string"
           },
           "workflowId": {
-            "$ref": "#/properties/projectId"
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
           },
           "workflowNumber": {
             "exclusiveMinimum": 0,
@@ -2462,6 +2525,7 @@
                 "number": {
                   "description": "Resource number or run ID. For a view use its view number.",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "owner": {
@@ -2481,6 +2545,7 @@
                 "projectNumber": {
                   "description": "Parent project number for views",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "ref": {
@@ -2520,6 +2585,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },

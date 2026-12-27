@@ -93,7 +93,7 @@ The source [tool contract](contracts/tools.json) declares **61 tools**. Deployed
 
 ## Requirements
 
-- Node.js 18+
+- Node.js 22.19.0 or later. CI and the Linux amd64 image target [Node 24.24.0](docs/acceptance/runtime-v2.md).
 - GitHub authentication through either direct API mode (`GH_PROJECTS_TOKEN` / `GITHUB_TOKEN`) or the local [`gh` CLI](https://cli.github.com/) backend with project scope
 - Microsoft Edge signed into github.com only when using an explicitly browser-backed capability such as view `groupBy`, `gh_project_workflow_autoadd_configure`, or UI-only Insights tooling — this is a Windows-desktop-only requirement; every other tool works the same in a container/hosted runtime with no browser at all. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md) for the full runtime capability model, the `gh_preflight` tool, and the expected capability matrix per client.
 

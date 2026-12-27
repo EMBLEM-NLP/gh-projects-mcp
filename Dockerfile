@@ -1,5 +1,6 @@
 # Hosted Streamable HTTP MCP transport; expose only behind authenticated TLS proxy.
-FROM node:20-slim
+FROM node:24.24.0-bookworm-slim@sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0
+RUN node -e "const a=require('node:assert/strict'); a.equal(process.version,'v24.24.0'); a.equal(process.platform,'linux'); a.equal(process.arch,'x64'); require('node:sqlite')" && test "$(npm --version)" = "11.21.3"
 ENV NODE_ENV=production \
     GH_PROJECTS_HTTP_HOST=0.0.0.0 \
     GH_PROJECTS_HTTP_PORT=3000 \

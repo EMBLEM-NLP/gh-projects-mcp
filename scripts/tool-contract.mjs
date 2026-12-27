@@ -75,7 +75,7 @@ async function listTools(mode) {
 
 function manifest(tools) {
   return normalize({
-    schemaVersion: 1,
+    schemaVersion: 2,
     server: 'gh-projects-mcp',
     serverVersion: packageJson.version,
     toolCount: tools.length,

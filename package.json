@@ -26,10 +26,10 @@
     "commercial:ledger:test": "node --test test-hosted/usage-ledger.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "commonmark": "0.31.2",
     "playwright": "^1.59.1",
-    "zod": "^3.24.0"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
@@ -39,7 +39,7 @@
     "graphql": "16.15.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.19.0"
   },
   "main": "./lib/client.mjs"
 }

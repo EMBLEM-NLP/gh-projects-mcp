@@ -16,7 +16,7 @@ assert.ok(['valid','missing','invalid'].includes(mode));
 const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 assert.equal(hash('lib/shipped-read-policy.mjs'), expectedPolicy);
 const asset = 'contracts/tools.json';
-const contractHash = '421259e206897a378e302e2ffb410b0d51bef8cb95ae6e66d437fbc72f0fffab';
+const contractHash = 'fc80addf095b7bbaeb64d7e8eecdd01dd53e0f87520ecd57ace8fdebc5c77ca3';
 if (mode === 'missing') assert.equal(existsSync(asset),false);
 else assert.equal(hash(asset) === contractHash, mode === 'valid');
 
