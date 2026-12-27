@@ -4,6 +4,7 @@
 import {callerSnapshot,snapshotData} from '../../lib/host-evidence.mjs';
 import {createHash} from 'node:crypto';
 import {types} from 'node:util';
+import {bindFixedStatusWriter} from './fixed-status-writer.mjs';
 import {assertApprovalDeadline} from '../../lib/approval-deadline.mjs';
 import {createMobileApprovalWorkflow} from './workflow.mjs';
 import {prepareProjectOperation} from '../../lib/project-operation-policy.mjs';
@@ -12,17 +13,13 @@ const op='gh_project_item_edit';
 const keys=['projectId','itemId','fieldId','valueType','value'];
 const nonempty=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-// Pilot-only additional restriction. This commitment never establishes identity.
-// Use a fresh host-bound instance per caller session. The transport must also
-// enforce continuity synchronously at its own final send boundary.
+// One host snapshot per session. Never let a bound challenge use an arbitrary writer.
 export function createBoundStatusApprovalBridge(config,expected,observe){
- if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected)||typeof observe!=='function')deny('host binding required');
- return buildStatusBridge(config,()=>{
-  const observed=observe();
-  if(types.isPromise(observed))observed.catch(()=>{}); // Fail closed on asynchronous evidence.
-  if(observed!==expected)deny('host binding unavailable or changed');
-  return expected;
- });
+ if(!config||typeof config!=='object'||types.isProxy(config)||'writeOnce' in config)deny('fixed bound writer required');
+ const host={...config};
+ host.target=Object.freeze({...host.target});
+ const {binding,writeOnce}=bindFixedStatusWriter(host,expected,observe);
+ return buildStatusBridge({...host,writeOnce},binding);
 }
 export function createStatusApprovalBridge(config={}){return buildStatusBridge(config);}
 function buildStatusBridge({origin,rpID,principal,audience,target,journal,authenticateCaller,authenticateOperator,readCurrent,writeOnce,getCredential,commitCounter,generateAuthenticationOptions,verifyAuthenticationResponse,now=Date.now,ttlMs=60_000,reviewProgress}={},binding){

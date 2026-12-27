@@ -75,10 +75,22 @@ test('bound status requires a host commitment and observer',()=>{
  for(const [pin,observe] of [[undefined,()=>null],['bad',()=>null],[intent,undefined]])
   assert.throws(()=>createBoundStatusApprovalBridge({},pin,observe),/host binding required/);
 });
-for(const fault of ['verified','before','async','sessionDigest','clientId','releaseDigest','after-claim','final','readback','lost-ack']){
- test('proposal through bound status and durable decision: '+fault,async t=>{
+test('writer handoff rejects substituted writers, missing configuration and deferred backends',()=>{
+ const host={target,journal:{state:assert.fail},readCurrent:assert.fail};
+ const make=(config,observe=()=>intent)=>createBoundStatusApprovalBridge(config,intent,observe);
+ assert.throws(()=>make({...host,writeOnce:assert.fail}),/fixed bound writer/);
+ assert.throws(()=>make(host),/fixed status binding/);
+ assert.throws(()=>make(host,async()=>intent),/host binding required/);
+ for(const gql of [async()=>{},new Proxy(assert.fail,{}),function*(){}])
+  assert.throws(()=>make({...host,backend:{gql}}),/synchronous status backend/);
+});
+const handoff=['verified','final','missing','stale','resolved','rejected','throws','clock','expire'];
+for(const fault of ['before','async','sessionDigest','clientId','releaseDigest','after-claim','readback','lost-ack',...handoff]){
+ test('proposal through bound status and durable decision: '+(handoff.includes(fault)?'writer handoff ':'')+fault,async t=>{
   const dir=mkdtempSync(join(tmpdir(),'bound-status-'));
   let store,journal,value=target.from,readbacks=0,writers=0,atBoundary=0;
+  let time=10,claimedReads=0,last=false;
+  const order=[];
   const open=()=>{
    store=openCredentialStore(dir);
    const db=openCanaryJournal(dir);
@@ -86,6 +98,18 @@ for(const fault of ['verified','before','async','sessionDigest','clientId','rele
     const ok=await db.claim(key);
     if(fault==='after-claim')drift('clientId');
     return ok;
+   },async state(key){
+    const state=await db.state(key);
+    // Claimed reads: bridge check, writer entry, writer's final awaited read.
+    if(state==='claimed'){
+     if(++claimedReads===2)writers++;
+     if(claimedReads===3){
+      last=true;
+      if(fault==='final')drift('releaseDigest');
+      if(fault==='stale')time=20;
+     }
+    }
+    return state;
    }};
   };
   const close=()=>{store?.close();store=null;journal?.close();journal=null;};
@@ -95,30 +119,42 @@ for(const fault of ['verified','before','async','sessionDigest','clientId','rele
   const channel=Object.freeze({clientId:'fixture-mcp',session:'fixture-caller'});
   const expected=Object.freeze({version:'host-binding-v1',issuer:'fixture.invalid',...ctx,
    clientId:channel.clientId,sessionDigest:digest(channel.session),releaseDigest:digest('fixture-release'),
-   scopeDigest:digest(scope),actionDigest:digest([op,args]),issuedAt:10,expiresAt:60010});
-  const pin=digest(expected),now=()=>10,wire=[];
+   scopeDigest:digest(scope),actionDigest:digest([op,args]),issuedAt:10,expiresAt:fault==='stale'?20:60010});
+  const pin=digest(expected),wire=[];
   let current=Object.freeze({...expected});
   const drift=k=>{current=Object.freeze({...current,[k]:k==='clientId'?'other':digest('other')});};
-  const observe=()=>fault==='async'?Promise.reject(Error('unavailable')):
-   compareHostBindings(expected,current,now()).comparison==='EQUAL'?digest(current):null;
+  const now=()=>{
+   if(last){order.push('clock');if(fault==='clock')drift('clientId');}
+   return time;
+  };
+  const observe=()=>{
+   if(fault==='async')return Promise.reject(Error('unavailable'));
+   if(last){
+    order.push('observe');
+    if(fault==='missing')return null;
+    if(fault==='resolved')return Promise.resolve(pin);
+    if(fault==='rejected')return Promise.reject(Error('unavailable'));
+    if(fault==='throws')throw Error('observer failed');
+   }
+   const match=compareHostBindings(expected,current,time).comparison==='EQUAL';
+   if(last&&fault==='expire')time=60010;
+   return match?digest(current):null;
+  };
   async function readCurrent(){
    if(fault==='before')drift('sessionDigest');
    if(wire.length){readbacks++;if(fault==='readback')drift('sessionDigest');}
    return {...target,valueType:'single_select',optionIds:[target.from,target.to],value};
   }
   function start(){
-   const writer=createFixedStatusWriter({target,journal,readCurrent,backend:{gql(...request){
-    atBoundary++;
-    if(fault==='final')drift('releaseDigest');
-    if(observe()!==pin)throw Error('host changed at fake transport');
+   const backend={gql(...request){
+    atBoundary++;order.push('backend');
     wire.push(request);value=target.to;
     if(fault==='lost-ack')throw Error('lost acknowledgement');
     return {data:{updateProjectV2ItemFieldValue:{projectV2Item:{id:target.itemId}}}};
-   }}});
-   const bridge=createBoundStatusApprovalBridge({origin,rpID,...ctx,target,journal,now,readCurrent,
+   }};
+   const bridge=createBoundStatusApprovalBridge({origin,rpID,...ctx,target,journal,now,readCurrent,backend,
     authenticateCaller:s=>s===caller?ctx:null,authenticateOperator:s=>s===operator?ctx:null,
     getCredential:store.getCredential,commitCounter:store.commitCounter,
-    writeOnce:(...xs)=>{writers++;return writer(...xs);},
     generateAuthenticationOptions,verifyAuthenticationResponse},pin,observe);
    const surface=createApprovalProposalSurface({protectedTools:tools,protectedRead:assert.fail,
     authenticatedSession:s=>s===channel?caller:null,bridge});
@@ -149,8 +185,10 @@ for(const fault of ['verified','before','async','sessionDigest','clientId','rele
   const result=await decide(),terminal=fault==='verified'?'verified':'uncertain';
   assert.equal(result.status,terminal==='verified'?'executed':'uncertain');
   assert.equal(result.retryAllowed,false);
-  const attempts=fault==='after-claim'?0:1,sends=fault==='final'?0:attempts;
-  assert.deepEqual([writers,atBoundary],[attempts,attempts]);
+  const attempts=fault==='after-claim'?0:1,sends=['verified','readback','lost-ack'].includes(fault)?1:0;
+  assert.equal(last,attempts===1);
+  if(fault==='verified')assert.deepEqual(order.slice(0,4),['observe','clock','observe','backend']);
+  assert.deepEqual([writers,atBoundary],[attempts,sends]);
   assert.deepEqual(wire,sends?[[STATUS_MUTATION,'-f','project=P','-f','item=I','-f','field=F','-f','option=PROGRESS']]:[]);
   assert.equal(readbacks,sends);
   assert.equal(result.readback,sends&&fault!=='readback'?target.to:null);
@@ -161,6 +199,6 @@ for(const fault of ['verified','before','async','sessionDigest','clientId','rele
   const restarted=start();
   await assert.rejects(restarted.bridge.decide(operator,rid,decision),/unknown/);
   await assert.rejects(restarted.propose(),/already claimed/);
-  assert.deepEqual([writers,atBoundary,wire.length],[attempts,attempts,sends]);
+  assert.deepEqual([writers,atBoundary,wire.length],[attempts,sends,sends]);
  });
 }
