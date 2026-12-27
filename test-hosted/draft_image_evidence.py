@@ -8,8 +8,8 @@ import sys
 import tarfile
 from pathlib import Path, PurePosixPath
 
-COMMIT = '3721c6b65b91b50a4b49eddeaaad836924b22358'
-TREE = 'b688dc7ac4b1edcbfc2600386bfb5fbe8b0975e8'
+COMMIT = '8e01cfefea5bddbadd82cfad1c3b6f5b2358a74f'
+TREE = '852ce1ed7c8bce386d1305245ceb7eef68772811'
 CONTRACT = 'fc80addf095b7bbaeb64d7e8eecdd01dd53e0f87520ecd57ace8fdebc5c77ca3'
 INDEX = 'application/vnd.oci.image.index.v1+json'
 MANIFEST = 'application/vnd.oci.image.manifest.v1+json'

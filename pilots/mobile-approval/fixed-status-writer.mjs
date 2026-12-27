@@ -8,6 +8,8 @@ const reject=m=>{throw Error('Fixed status writer denied: '+m)};
 const non=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
 export const STATUS_MUTATION='mutation ExactStatusSet($project:ID!,$item:ID!,$field:ID!,$option:String!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:{singleSelectOptionId:$option}}){projectV2Item{id}}}';
 const operation='gh_project_item_edit';
+// Module-local only. Durable exclusivity still requires the host journal.
+const consumedDeadlines=new WeakSet();
 // Same key as the status bridge, independent of process/review IDs.
 export function createFixedStatusWriter({target,readCurrent,backend,journal}={}){
  const {owner,projectId,itemId,fieldId,from,to}=target??{};
@@ -21,6 +23,8 @@ export function createFixedStatusWriter({target,readCurrent,backend,journal}={})
  return async(name,args,deadline)=>{
   if(name!==operation||!args||Object.keys(args).length!==Object.keys(expected).length||Object.keys(expected).some(k=>!Object.hasOwn(args,k)||args[k]!==expected[k]))reject('exact arguments required');
   assertApprovalDeadline(deadline);
+  if(consumedDeadlines.has(deadline))reject('status deadline already consumed');
+  consumedDeadlines.add(deadline);
   if(await journal.state(intentKey)!=='claimed')reject('durable status claim required');
   const fresh=await readCurrent({owner,projectId,itemId,fieldId});
   if(fresh?.owner!==owner||fresh.projectId!==projectId||fresh.itemId!==itemId||fresh.fieldId!==fieldId||fresh.valueType!=='single_select'||fresh.value!==from||!Array.isArray(fresh.optionIds)||!fresh.optionIds.includes(from)||!fresh.optionIds.includes(to))reject('status precondition changed after claim');
