@@ -5,6 +5,8 @@ on:
     paths:
       - 'contracts/tools.json'
       - 'test-hosted/image-read-policy.mjs'
+      - 'test-hosted/check_image_residue.py'
+      - 'test-hosted/test_image_residue.py'
       - 'Dockerfile'
       - '.dockerignore'
       - 'server-http.mjs'
@@ -36,6 +38,28 @@ jobs:
         with: { node-version: '24.24.0' }
       - name: Build HTTP transport container
         run: docker build --platform linux/amd64 --pull -t gh-projects-mcp:smoke .
+      - name: Inspect the unstarted image for build residue
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B test-hosted/test_image_residue.py
+          image=$(docker image inspect --format '{{.Id}}' gh-projects-mcp:smoke)
+          [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+          volumes=$(docker image inspect --format '{{json .Config.Volumes}}' "$image")
+          [[ "$volumes" == 'null' || "$volumes" == '{}' ]]
+          dir=$(mktemp -d "$RUNNER_TEMP/image-check.XXXXXXXX")
+          cid=''
+          cleanup() {
+            rm -f -- "$dir/root.tar"
+            rmdir -- "$dir"
+            if [[ -n "$cid" ]]; then docker rm "$cid" >/dev/null; fi
+          }
+          trap cleanup EXIT
+          cid=$(docker create --network none --read-only --cap-drop ALL "$image")
+          test "$(docker inspect --format '{{.Image}}' "$cid")" = "$image"
+          docker export --output "$dir/root.tar" "$cid"
+          python3 -I -B test-hosted/check_image_residue.py "$dir/root.tar"
       - name: Check shipped HTTP policy with synthetic requests and no external network
         run: |
           set -euo pipefail
