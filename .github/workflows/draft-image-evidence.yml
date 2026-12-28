@@ -10,6 +10,10 @@ permissions:
 jobs:
   inventory:
     if: github.event.pull_request.number == 138 && github.event.pull_request.head.repo.full_name == 'EMBLEM-NLP/gh-projects-mcp' && github.event.pull_request.head.ref == 'review/exact-write-approval-gate'
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -20,14 +24,14 @@ jobs:
           path: collector
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 85852350e1bc536641d0df583fbad18765039803
+          ref: e3ba35606886a04f530a7c66f31370715f7bc8f7
           persist-credentials: false
           path: candidate
       - name: Check collector and exact input
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = 85852350e1bc536641d0df583fbad18765039803
-          test "$(git -C candidate rev-parse HEAD^{tree})" = b2b41ecda790d9561c108c6985fface64a1110a6
+          test "$(git -C candidate rev-parse HEAD)" = e3ba35606886a04f530a7c66f31370715f7bc8f7
+          test "$(git -C candidate rev-parse HEAD^{tree})" = c51bff72c3fe8870122b1dc364a7a7b54d3e50dc
           test -z "$(git -C candidate status --porcelain)"
           python3 -B -m unittest discover -s collector/test-hosted -p test_draft_image_evidence.py
       - name: Inventory a fresh build without starting or pushing the image
@@ -35,7 +39,7 @@ jobs:
           set -euo pipefail
           umask 077
           dir=$(mktemp -d "$RUNNER_TEMP/image.XXXXXXXX")
-          docker build --pull --platform linux/amd64 -t draft-evidence:local candidate
+          docker build --no-cache --pull --platform linux/amd64 -t draft-evidence:local candidate
           image=$(docker image inspect --format '{{.Id}}' draft-evidence:local)
           printf '%s' "$image" > "$dir/id"
           cid=$(docker create --network none --read-only --cap-drop ALL "$image")
@@ -43,10 +47,11 @@ jobs:
           test "$(docker inspect --format '{{.Image}}' "$cid")" = "$image"
           docker image save -o "$dir/image.tar" draft-evidence:local
           docker export "$cid" -o "$dir/rootfs.tar"
+          (cd candidate && python3 -B test-hosted/check_image_residue.py "$dir/rootfs.tar")
           python3 -B collector/test-hosted/draft_image_evidence.py "$dir" "$RUNNER_TEMP/evidence" "$(git -C collector rev-parse HEAD)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: unsigned-image-metadata-85852350
+          name: unsigned-image-metadata-e3ba3560-${{ matrix.replica }}
           path: ${{ runner.temp }}/evidence/*.json
           if-no-files-found: error
           retention-days: 7
