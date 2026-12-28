@@ -49,12 +49,10 @@ test('fallback audit only emits known operation identifiers and backlog links',(
   assert.match(lines[0].tracking,/issues\/18$/);
   assert.throws(()=>reportFallback('untrusted input'));
 });
-test('MCP rejects a mismatched owner before writing and passes dates to status creation',async t=>{
-  const calls=[];
-  setBackendForTests({kind:'gh-cli',gql(q,...args){
-    if(q.includes('ItemScope'))return {data:data()};
-    calls.push(args);return {data:{createProjectV2StatusUpdate:{statusUpdate:{id:'ok'}}}};
-  },gh(...args){calls.push(args);return {stdout:''};}});
+test('shipped MCP denies status and item writes before even resolving their scope',async t=>{
+  let calls=0;
+  const blocked=()=>{calls++;throw Error('unexpected backend call');};
+  setBackendForTests({kind:'gh-cli',gql:blocked,gh:blocked});
   t.after(resetBackendForTests);
   const server=createMcpServer(),client=new Client({name:'test',version:'1'});
   const [a,b]=InMemoryTransport.createLinkedPair();
@@ -65,11 +63,12 @@ test('MCP rejects a mismatched owner before writing and passes dates to status c
   assert.ok((await call('gh_project_item_edit',{...item,owner:'wrong'})).isError);
   const status={projectId:'P',status:'ON_TRACK',startDate:'2026-12-10',targetDate:'2026-12-14'};
   assert.ok((await call('gh_status_update_create',{...status,startDate:'2026-12-15'})).isError);
-  assert.equal(calls.length,0);
-  assert.ok(!(await call('gh_status_update_create',status)).isError);
-  assert.ok(calls[0].includes('sd=2026-12-10') && calls[0].includes('td=2026-12-14'));
-  assert.ok(!(await call('gh_project_item_edit',item)).isError);
-  assert.equal(calls.length,2);
+  for(const [name,input] of [['gh_status_update_create',status],['gh_project_item_edit',item]]) {
+    const result=await call(name,input);
+    assert.equal(result.isError,true);
+    assert.equal(JSON.parse(result.content[0].text).code,'OPERATION_DENIED');
+  }
+  assert.equal(calls,0);
 });
 
 import { compareHosted } from '../scripts/check-hosted-tools.mjs';

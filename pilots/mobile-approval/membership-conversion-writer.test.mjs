@@ -1,0 +1,13 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{createFixedMembershipConversionWriter,MEMBERSHIP_MUTATION,CONVERSION_MUTATION}from'./membership-conversion-writer.mjs';
+import{decodeMembershipAcknowledgement,decodeConversionAcknowledgement}from'./membership-conversion-plan.mjs';
+const target={projectId:'PVT_P',repositoryId:'R_REPO',owner:'ORG',repoOwner:'ORG',contentId:'I_CONTENT',itemId:'PVTI_DRAFT'};
+const fixture=(op,execute=()=>({data:{addProjectV2ItemById:{item:{id:'PVTI_NEW'}}}}))=>{
+ let before=true,calls=[];const plan={operation:op,display:{projectId:target.projectId,repositoryId:target.repositoryId,contentId:target.contentId,itemId:target.itemId},read:async()=>({before}),validate(n,a){if(n!==op||a.fixed!==true)throw Error('wrong args');},decodeAcknowledgement:op==='gh_project_item_add'?decodeMembershipAcknowledgement:decodeConversionAcknowledgement};
+ const backend={gql:(q,...args)=>{calls.push({q,args});return execute(q,args);}};
+ const write=createFixedMembershipConversionWriter({plan,target,backend});return{plan,calls,write,drift:()=>before=false};
+};
+test('membership sends exact fixed IDs as variables and preserves raw ack',async()=>{const f=fixture('gh_project_item_add');const ack=await f.write(f.plan.operation,{fixed:true});assert.deepEqual(f.calls,[{q:MEMBERSHIP_MUTATION,args:['-f','project=PVT_P','-f','content=I_CONTENT']}]);assert.deepEqual(f.plan.decodeAcknowledgement(ack),{ok:true,itemId:'PVTI_NEW'});await assert.rejects(f.write(f.plan.operation,{fixed:true}),/attempted/);assert.equal(f.calls.length,1);});
+test('conversion binds exact repository node ID not owner/repo lookup',async()=>{const f=fixture('gh_project_draft_convert',()=>({data:{convertProjectV2DraftIssueItemToIssue:{item:{id:'PVTI_DRAFT',content:{number:2,url:'https://github.com/ORG/private/issues/2'}}}}}));const ack=await f.write(f.plan.operation,{fixed:true});assert.deepEqual(f.calls,[{q:CONVERSION_MUTATION,args:['-f','item=PVTI_DRAFT','-f','repository=R_REPO']}]);assert.deepEqual(f.plan.decodeAcknowledgement(ack),{ok:true,itemId:'PVTI_DRAFT',number:2,url:'https://github.com/ORG/private/issues/2'});});
+test('changed arguments and readback drift forbid backend invocation',async()=>{const f=fixture('gh_project_item_add');await assert.rejects(f.write(f.plan.operation,{fixed:false}));f.drift();await assert.rejects(f.write(f.plan.operation,{fixed:true}),/baseline changed/);assert.equal(f.calls.length,0);});
+test('lost native ack never re-invokes transport',async()=>{const f=fixture('gh_project_item_add',()=>{throw Error('lost ack')});await assert.rejects(f.write(f.plan.operation,{fixed:true}),/lost ack/);await assert.rejects(f.write(f.plan.operation,{fixed:true}),/attempted/);assert.equal(f.calls.length,1);});
+

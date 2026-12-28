@@ -54,6 +54,8 @@ approval integration are real and tested.
 
 ## Independent client receipts (no browser)
 
+These [parity checks](../lib/surface-parity.mjs) expect the future write profile. During the hold, follow [read-only recovery](HOSTED-CHATGPT-RUNBOOK.md#incident-stop-and-read-only-recovery). Never enable writes to satisfy a parity check.
+
 For each surface separately — `chatgpt`, `codex`, `codex-cloud`, `dot` — collect:
 - All pages of actual protocol tools/list (unique names, input/output schemas);
   never substitute the source manifest for a surfaced response.
@@ -83,6 +85,7 @@ drift or policy mismatch. The SDK/CLI checker also checks runtime revision,
 version and live backend readiness. Static success is **not** proof of an
 approved write. Record the canary receipts separately and keep untested surfaces pending.
 
-Keep the current approved bridge revision/config available for rollback. Do not
-disable existing gates, install credentials in chat, or use a browser to bypass
-a policy denial. Genuine UI-only capabilities remain explicitly out of scope.
+Keep an authenticated read-only recovery artifact and configuration available.
+Preserve the current ledger across software rollback. Never disable gates, share
+credentials in chat or use a browser to bypass a denial. UI-only capabilities
+remain explicitly out of scope.

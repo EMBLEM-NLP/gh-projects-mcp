@@ -260,70 +260,21 @@ test('HTTP transport tools/list matches contracts/tools.json exactly (extends #6
   });
 });
 
-test('native sub-issue preview, guarded attach and readback use the request-scoped HTTP backend', async () => {
-  const ops = [];
-  let written = false;
-  const fake = {
-    gql(query) {
-      if (query.includes('mutation')) {
-        ops.push('mutation');
-        written = true;
-        assert.match(query, /replaceParent:false/);
-        return { data: { addSubIssue: { issue: { id: 'P' }, subIssue: { id: 'C', parent: { id: 'P' } } } } };
-      }
-      ops.push('query');
-      return { data: {
-        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
-        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: written ? { id: 'P' } : null },
-      } };
-    },
-  };
-  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
+test('HTTP bearer and repository configuration grant no conditional dispatch', async () => {
+  let calls = 0;
+  const fake = { gql() { calls++; throw Error('No backend call expected'); } };
+  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async url => {
     const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, 'fixture-token');
     try {
       await client.connect(transport);
       const pair = { parentNodeId: 'P', childNodeId: 'C' };
-      const peek = await client.callTool({ name: 'gh_subissue_link', arguments: pair });
-      assert.equal(JSON.parse(peek.content[0].text).status, 'would_link');
-      assert.deepEqual(ops, ['query']);
-      const preview = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: false } });
-      assert.equal(JSON.parse(preview.content[0].text).status, 'would_link');
-      assert.deepEqual(ops, ['query', 'query']);
-      ops.length = 0;
-      const write = await client.callTool({ name: 'gh_subissue_link', arguments: { ...pair, apply: true } });
-      const result = JSON.parse(write.content[0].text);
-      assert.equal(result.status, 'linked');
-      assert.deepEqual(result.receipt, { relationshipVerified: true, mutationAcknowledged: true });
-      assert.deepEqual(ops, ['query', 'mutation', 'query']);
-    } finally {
-      await client.close();
-    }
-  });
-});
-
-test('native sub-issue failure preserves its cause and redacts the HTTP request credential', async () => {
-  const ops = [];
-  const token = 'opaque-request-fixture-credential';
-  const fake = {
-    token,
-    gql(query) {
-      ops.push(query.includes('mutation') ? 'mutation' : 'query');
-      if (query.includes('mutation')) throw new Error(`GitHub API 403 Forbidden: Resource not accessible by integration (${token})`);
-      return { data: {
-        p: { __typename: 'Issue', id: 'P', number: 6, repository: { id: 'R', nameWithOwner: 'org/repo' } },
-        c: { __typename: 'Issue', id: 'C', number: 1, repository: { id: 'R' }, parent: null },
-      } };
-    },
-  };
-  await withServer({ makeBackend: () => fake, subissueWriteRepos: 'org/repo' }, async (url) => {
-    const { client, transport } = connectedClient(url, DEFAULT_HTTP_PATH, token);
-    try {
-      await client.connect(transport);
-      const result = await client.callTool({ name: 'gh_subissue_link', arguments: { parentNodeId: 'P', childNodeId: 'C', apply: true } });
-      assert.equal(result.isError, true);
-      assert.match(result.content[0].text, /Mutation error: GitHub API 403 Forbidden: Resource not accessible by integration/);
-      assert.doesNotMatch(result.content[0].text, /opaque-request-fixture-credential/);
-      assert.deepEqual(ops, ['query', 'mutation', 'query']);
+      for (const args of [pair, {...pair, apply:false}, {...pair, apply:true}]) {
+        const result = await client.callTool({ name:'gh_subissue_link', arguments:args });
+        assert.equal(result.isError, true);
+        assert.equal(JSON.parse(result.content[0].text).code, 'OPERATION_DENIED');
+        assert.doesNotMatch(result.content[0].text, /fixture-token/);
+        assert.equal(calls, 0);
+      }
     } finally {
       await client.close();
     }

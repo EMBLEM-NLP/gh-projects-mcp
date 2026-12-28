@@ -3,10 +3,24 @@ name: Hosted MCP container smoke
 on:
   pull_request:
     paths:
+      - 'contracts/tools.json'
+      - 'test-hosted/image-read-policy.mjs'
+      - 'test-hosted/check_image_residue.py'
+      - 'test-hosted/test_image_residue.py'
       - 'Dockerfile'
       - '.dockerignore'
       - 'server-http.mjs'
       - 'lib/**'
+      - 'pilots/mobile-approval/audited-date-field-create.mjs'
+      - 'pilots/mobile-approval/audited-disposable-issue-lifecycle.mjs'
+      - 'pilots/mobile-approval/audited-draft-conversion-host.mjs'
+      - 'pilots/mobile-approval/audited-label-assignment.mjs'
+      - 'pilots/mobile-approval/audited-label-host.mjs'
+      - 'pilots/mobile-approval/audited-membership-host.mjs'
+      - 'pilots/mobile-approval/audited-subissue-link.mjs'
+      - 'pilots/mobile-approval/membership-conversion-plan.mjs'
+      - 'pilots/mobile-approval/membership-conversion-reader.mjs'
+      - 'pilots/mobile-approval/membership-conversion-writer.mjs'
       - 'package*.json'
       - '.github/workflows/hosted-mcp-smoke.yml'
   workflow_dispatch:
@@ -19,9 +33,47 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '24.24.0' }
       - name: Build HTTP transport container
-        run: docker build --pull -t gh-projects-mcp:smoke .
+        run: docker build --platform linux/amd64 --pull -t gh-projects-mcp:smoke .
+      - name: Inspect the unstarted image for build residue
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B test-hosted/test_image_residue.py
+          image=$(docker image inspect --format '{{.Id}}' gh-projects-mcp:smoke)
+          [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+          volumes=$(docker image inspect --format '{{json .Config.Volumes}}' "$image")
+          [[ "$volumes" == 'null' || "$volumes" == '{}' ]]
+          dir=$(mktemp -d "$RUNNER_TEMP/image-check.XXXXXXXX")
+          cid=''
+          cleanup() {
+            rm -f -- "$dir/root.tar"
+            rmdir -- "$dir"
+            if [[ -n "$cid" ]]; then docker rm "$cid" >/dev/null; fi
+          }
+          trap cleanup EXIT
+          cid=$(docker create --network none --read-only --cap-drop ALL "$image")
+          test "$(docker inspect --format '{{.Image}}' "$cid")" = "$image"
+          docker export --output "$dir/root.tar" "$cid"
+          python3 -I -B test-hosted/check_image_residue.py "$dir/root.tar"
+      - name: Check shipped HTTP policy with synthetic requests and no external network
+        run: |
+          set -euo pipefail
+          policy=$(sha256sum lib/shipped-read-policy.mjs | cut -d' ' -f1)
+          check_image() {
+            local mode="$1"
+            shift
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --mount "type=bind,src=$PWD/test-hosted/image-read-policy.mjs,dst=/app/image-read-policy.mjs,readonly" \
+              "$@" gh-projects-mcp:smoke node image-read-policy.mjs "$mode" "$policy"
+          }
+          check_image valid
+          check_image missing --mount type=tmpfs,dst=/app/contracts
+          check_image invalid --mount "type=bind,src=$PWD/package.json,dst=/app/contracts/tools.json,readonly"
       - name: Launch server with authentication required
         run: |
           docker run -d --name gh-projects-smoke -p 127.0.0.1:3000:3000 gh-projects-mcp:smoke

@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "1.0.0",
+  "observedAt": "2026-12-25T21:48:20.909Z",
+  "sourceRevision": "67751718a629e2336b222672691bac308960e17f",
+  "sourceURL": "https://github.com/EMBLEM-NLP/gh-projects-mcp/commit/67751718a629e2336b222672691bac308960e17f",
+  "spec": "https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md",
+  "consumer": {
+    "name": "vault-brain",
+    "version": "0.2.0",
+    "sourceRevision": "e663b34aa77aeaea1a9b2adbb4cb38d098cfe3bd",
+    "sourceURL": "https://github.com/EMBLEM-NLP/vault-brain/commit/e663b34aa77aeaea1a9b2adbb4cb38d098cfe3bd",
+    "mode": "installed-tarball",
+    "node": "v22.22.1",
+    "platform": "linux",
+    "tarballSha256": "d6242e3e1670bd451ed9d5a9e26d5a3ad167eb09145c0590cee7d097866eba17",
+    "dependencyLockSha256": "16e1bd565be636aa929b8c659c497e2f0523a591a8299fddd6090782c18f5da8"
+  },
+  "bundle": {
+    "manifestSha256": "15139187df4e5de44f8c28281e3f3dc8cec2c8071275d6ae83fd3c1513098bd5",
+    "toolConcepts": 61,
+    "skillConcepts": 9,
+    "agentConcepts": 1,
+    "totalConcepts": 71,
+    "indexedLinks": 187,
+    "readOnlyMcpTools": 10,
+    "notesRetrieved": 71,
+    "exactSectionReceipts": 2,
+    "searchSection": "pass",
+    "missingAnchor": "ANCHOR_NOT_FOUND",
+    "noMatch": "empty",
+    "scope": "source-documentation-only"
+  },
+  "officialConsumerGate": {
+    "status": "pass",
+    "checks": [
+      {
+        "id": "engine-control-cli",
+        "stage": "control",
+        "status": "pass"
+      },
+      {
+        "id": "engine-control-mcp",
+        "stage": "control",
+        "status": "pass"
+      },
+      {
+        "id": "manifest-free-okf-cli-index-and-query",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "unknown-type-and-extension",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "reserved-and-support-files-excluded",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "metadata-unknowns-trust-and-staleness",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "path-fields",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "source-relative-link",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "bundle-root-link",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "parent-relative-link",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "percent-encoded-link",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "reference-style-link",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "no-guessed-or-non-link-edges",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "manifest-free-okf-mcp",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "no-index-and-symlink-containment",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "cli-queries-the-current-okf-concepts",
+        "stage": "required",
+        "status": "pass"
+      },
+      {
+        "id": "tldw-fixture-producer",
+        "stage": "producer",
+        "status": "pass"
+      },
+      {
+        "id": "tldw-fixture-consumer",
+        "stage": "required",
+        "status": "pass"
+      }
+    ]
+  },
+  "ci": {
+    "sourceRevision": "67751718a629e2336b222672691bac308960e17f",
+    "general": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51852484500",
+    "mobile": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51852484473",
+    "container": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51852484484",
+    "codeMode": "https://github.com/EMBLEM-NLP/gh-projects-mcp/actions/runs/51852484526",
+    "generalTests": 336
+  },
+  "limitations": [
+    "This is a local installed read-only Vault Brain consumer acceptance for the pinned source documentation bundle, not a formal certification or live GitHub tool execution.",
+    "No actual ChatGPT/Dot/Codex skill activation, higher-tier source provenance, hosted Cloudflare deployment, or wider operation-specific write acceptance is implied.",
+    "No hook subscriptions, permissions or live Project records were altered."
+  ]
+}

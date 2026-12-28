@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -12,11 +12,12 @@ const claude = json('.claude-plugin/plugin.json');
 const codex = json('.codex-plugin/plugin.json');
 const mcp = json('.mcp.json');
 const contract = json('contracts/tools.json');
+const workflows = json('contracts/skill-workflows.json');
 const skill = readFileSync(join(repoRoot, 'skills/gh-project-manage/SKILL.md'), 'utf8');
 
 function skillVersion(markdown) {
-  const match = markdown.match(/^version:\s*([^\s]+)\s*$/m);
-  return match?.[1];
+  const frontmatter = markdown.match(/^---\n([\s\S]*?)\n---/);
+  return frontmatter?.[1].match(/^metadata:\n {2}version:\s*([^\s]+)\s*$/m)?.[1];
 }
 
 test('package, Claude, Codex, canonical skill, and tool contract versions stay aligned', () => {
@@ -26,10 +27,21 @@ test('package, Claude, Codex, canonical skill, and tool contract versions stay a
   assert.equal(contract.serverVersion, pkg.version);
 });
 
-test('Claude and Codex packages both point at the canonical shared skill', () => {
-  assert.deepEqual(claude.skills, ['../skills/gh-project-manage/SKILL.md']);
+test('Claude and Codex packages discover the same canonical and specialist skills', () => {
+  const actualDirectories = readdirSync(join(repoRoot, 'skills'), {withFileTypes:true})
+    .filter(entry=>entry.isDirectory()).map(entry=>entry.name).sort();
+  const declared = workflows.skills.map(entry=>entry.name).sort();
+  assert.equal(declared.length,9);
+  assert.deepEqual(declared,actualDirectories);
+  assert.deepEqual(claude.skills, workflows.skills.map(entry=>'../'+entry.path));
   assert.equal(codex.skills, './skills/');
+  assert.equal(workflows.skills[0].name,'gh-project-manage');
   assert.match(skill, /canonical, client-neutral skill/);
+  for (const entry of workflows.skills) {
+    const markdown = readFileSync(join(repoRoot, entry.path),'utf8');
+    assert.ok(markdown.startsWith('---\nname: '+entry.name+'\n'));
+    assert.ok(skillVersion(markdown), 'missing metadata version: '+entry.name);
+  }
 });
 
 test('Codex plugin launches the same server.mjs over stdio from plugin root', () => {

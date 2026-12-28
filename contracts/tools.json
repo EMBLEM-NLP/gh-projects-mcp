@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "server": "gh-projects-mcp",
   "serverVersion": "1.9.0",
   "toolCount": 61,
@@ -13,6 +13,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -27,6 +28,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -50,6 +52,7 @@
           "number": {
             "description": "Issue number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -189,6 +192,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
                 "type": "integer"
               },
               {
@@ -200,6 +204,7 @@
           "number": {
             "description": "Issue number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -264,6 +269,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -542,6 +548,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -574,6 +581,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -590,10 +598,12 @@
             "type": "string"
           },
           "teamSlug": {
-            "$ref": "#/properties/owner"
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
           },
           "user": {
-            "$ref": "#/properties/owner"
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "type": "string"
           }
         },
         "required": [
@@ -714,7 +724,7 @@
         "github"
       ],
       "confirmationRequired": false,
-      "description": "Convert a draft-issue item into a real repository issue (convertProjectV2DraftIssueItemToIssue). The item keeps its board field values.",
+      "description": "Convert a draft-issue item into a real repository issue (convertProjectV2DraftIssueItemToIssue). Verify actual Project field preservation independently before and after; conversion does not establish implementation or completion dates.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -913,6 +923,7 @@
               "duration": {
                 "description": "Default iteration cadence in days",
                 "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
                 "type": "integer"
               },
               "iterations": {
@@ -922,6 +933,7 @@
                     "duration": {
                       "description": "Length in days",
                       "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
                       "type": "integer"
                     },
                     "startDate": {
@@ -1135,6 +1147,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1170,6 +1183,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1356,6 +1370,7 @@
           "number": {
             "description": "Expected project number. Supply with owner.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1448,6 +1463,7 @@
           "limit": {
             "description": "Max rows in the legacy array (default 200). Omit in page mode.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "number": {
@@ -1533,6 +1549,7 @@
           "number": {
             "description": "Expected project number. Supply with owner.",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1568,6 +1585,7 @@
           "duration": {
             "description": "Top-level cadence in days; defaults to iterations[0].duration",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "fieldId": {
@@ -1581,6 +1599,7 @@
                 "duration": {
                   "description": "Length in days",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "startDate": {
@@ -1627,6 +1646,7 @@
         "properties": {
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1663,6 +1683,7 @@
         "properties": {
           "limit": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1791,6 +1812,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -1817,10 +1839,11 @@
     },
     {
       "capabilities": [
-        "github"
+        "github",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "Get project metadata and views. Check viewsComplete before relying on view membership. On enrichment failure, views contains any known primary rows or null.",
+      "description": "Get project metadata and views. Check viewsComplete before relying on view membership. On enrichment failure, views contains any known primary rows or null. Explicit roadmapDateFieldsViewId requests scoped browser observation of the roadmap axes; unavailable on API-only hosts.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -1832,6 +1855,11 @@
           },
           "owner": {
             "description": "GitHub username or org login",
+            "type": "string"
+          },
+          "roadmapDateFieldsViewId": {
+            "description": "Explicit browser-observed roadmap date axes for this immutable view ID; unavailable on API-only hosts",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1995,6 +2023,7 @@
           },
           "number": {
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -2095,10 +2124,11 @@
     {
       "capabilities": [
         "github",
-        "browser-ui:groupBy"
+        "browser-ui:groupBy",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "Edit one Project view by name. name/layout/filter/visibleFieldIds are GraphQL-backed. groupBy is the only browser-ui fallback.",
+      "description": "Edit one Project view by name. name/layout/filter/visibleFieldIds are GraphQL-backed. groupBy is a browser-ui fallback. Roadmap date axes require an explicit exclusive viewId and expected/requested mapping; generic view edit refuses browser-only axis mutations.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2137,6 +2167,81 @@
             "description": "Project owner login",
             "type": "string"
           },
+          "roadmapDateFields": {
+            "additionalProperties": false,
+            "description": "Exclusive browser-only one-axis edit with exact prior and requested mapping. Null means independently observed No date; not supported by the generic view handler.",
+            "properties": {
+              "expected": {
+                "additionalProperties": false,
+                "properties": {
+                  "startFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "startFieldId",
+                  "targetFieldId"
+                ],
+                "type": "object"
+              },
+              "requested": {
+                "additionalProperties": false,
+                "properties": {
+                  "startFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetFieldId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "startFieldId",
+                  "targetFieldId"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "expected",
+              "requested"
+            ],
+            "type": "object"
+          },
           "showHierarchy": {
             "description": "Unsupported by the public view API. Supplying this option returns a diagnostic before any write.",
             "type": "boolean"
@@ -2172,6 +2277,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "viewId": {
+            "description": "Immutable view ID, required only with roadmapDateFields",
+            "minLength": 1,
+            "type": "string"
+          },
           "viewName": {
             "description": "Current exact view name",
             "type": "string"
@@ -2195,10 +2305,11 @@
     },
     {
       "capabilities": [
-        "github"
+        "github",
+        "browser-ui:roadmapDateFields"
       ],
       "confirmationRequired": false,
-      "description": "List all project views with IDs, layout, filter, visible fields and grouping. Checks page totals and returns an error if enumeration fails.",
+      "description": "List all project views with IDs, layout, filter, visible fields and grouping. Checks page totals and returns an error if enumeration fails. Explicit roadmapDateFieldsViewId requests scoped browser observation of roadmap axes; unavailable on API-only hosts.",
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -2210,6 +2321,11 @@
           },
           "owner": {
             "description": "Project owner login",
+            "type": "string"
+          },
+          "roadmapDateFieldsViewId": {
+            "description": "Explicit browser-observed roadmap date axes for this immutable view ID; unavailable on API-only hosts",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2239,6 +2355,7 @@
           "number": {
             "description": "Project number",
             "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
             "type": "integer"
           },
           "owner": {
@@ -2283,7 +2400,9 @@
             "type": "string"
           },
           "workflowId": {
-            "$ref": "#/properties/projectId"
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
           },
           "workflowNumber": {
             "exclusiveMinimum": 0,
@@ -2406,6 +2525,7 @@
                 "number": {
                   "description": "Resource number or run ID. For a view use its view number.",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "owner": {
@@ -2425,6 +2545,7 @@
                 "projectNumber": {
                   "description": "Parent project number for views",
                   "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
                   "type": "integer"
                 },
                 "ref": {
@@ -2464,6 +2585,7 @@
       "destructive": false,
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },

@@ -1,0 +1,3 @@
+# Bounded qualification: 61-tool contract
+
+This candidate contains independently tested synthetic operation fixtures and a shared dispatcher scoped only to the previously proven status transition and draft creation. It does not expand the live write allowlist, configure deployment, authorize a caller, or change Project records. The issue/workflow and view/field matrices explicitly distinguish unsupported or locked capabilities from fixture plans. The 61-route Cloudflare candidate is synthetic only; actual Worker execution is a separate CI gate. All remaining writes require operation-specific authentic identity, exact approval, durable one-shot journal, independent live readback and cross-client acceptance.

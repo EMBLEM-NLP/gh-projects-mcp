@@ -13,5 +13,6 @@ docs
 .claude
 .codex-plugin
 .claude-plugin
-contracts
+contracts/*
+!contracts/tools.json
 README.md

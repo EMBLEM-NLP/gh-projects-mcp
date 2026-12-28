@@ -30,9 +30,9 @@ function normalize(value) {
 
 function capabilityTags(name) {
   if (['gh_resource_links', 'gh_runtime_version', 'gh_tool_inventory'].includes(name)) return ['offline'];
-  if (name === 'gh_project_view_create' || name === 'gh_project_view_edit') {
-    return ['github', 'browser-ui:groupBy'];
-  }
+  if (name === 'gh_project_view_create') return ['github', 'browser-ui:groupBy'];
+  if (name === 'gh_project_view_edit') return ['github','browser-ui:groupBy','browser-ui:roadmapDateFields'];
+  if (name === 'gh_project_view' || name === 'gh_project_views_list') return ['github','browser-ui:roadmapDateFields'];
   if (name === 'gh_project_workflow_autoadd_configure') {
     return ['browser-ui'];
   }
@@ -75,7 +75,7 @@ async function listTools(mode) {
 
 function manifest(tools) {
   return normalize({
-    schemaVersion: 1,
+    schemaVersion: 2,
     server: 'gh-projects-mcp',
     serverVersion: packageJson.version,
     toolCount: tools.length,

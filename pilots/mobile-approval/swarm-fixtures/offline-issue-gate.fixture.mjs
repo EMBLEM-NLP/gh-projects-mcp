@@ -1,0 +1,75 @@
+// TEST-ONLY fork for explicitly isolated issue-edit qualification. Not production entrypoint.
+// Isolated host-side approval grant candidate. No MCP tool registration.
+// The integration must obtain an authenticated principal and a verified approval
+// from trusted host infrastructure, never from model-controlled tool arguments.
+import {createHash, randomUUID} from 'node:crypto';
+import {existingRoutineWrites, prepareProjectOperation} from '../../../lib/project-operation-policy.mjs';
+// Conversion remains locked by default. A trusted fixture host may opt in to
+// one exact, independently read-back-qualified draft conversion plan.
+const offlineCandidates=new Set(['gh_project_draft_convert','gh_issue_edit','gh_label_ensure']);
+// Test-tree only: issue edits remain outside the production policy.
+import {prepareOfflineTitleBodyIssueEdit} from './issue-title-body-native.fixture.mjs';
+import {prepareOfflineLabelEnsure} from './label-native.fixture.mjs';
+const denied = reason => { throw new Error('Exact write denied: '+reason); };
+function canonical(v) {
+  if(v===null || typeof v==='boolean' || typeof v==='string' || (typeof v==='number'&&Number.isFinite(v))) return JSON.stringify(v);
+  if(Array.isArray(v)) return '['+v.map(canonical).join(',')+']';
+  if(v && typeof v==='object' && (Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null))
+    return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+  return denied('non-JSON input');
+}
+const hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
+const nonempty=v=>typeof v==='string'&&v.length>0&&v.length<=1024;
+function exact(context,name,args,allowed){
+  if(!nonempty(context?.principal)||!nonempty(context?.audience)) denied('unverified caller context');
+  if(!allowed.has(name)) denied('operation locked');
+  canonical(args); // reject non-JSON data before normalization
+  const proposal=name==='gh_issue_edit'?prepareOfflineTitleBodyIssueEdit(name,args):name==='gh_label_ensure'?prepareOfflineLabelEnsure(name,args):prepareProjectOperation(name,args);
+  if(proposal.mode!=='approval-required') denied('not an eligible write');
+  return {principal:context.principal,audience:context.audience,name:proposal.name,arguments:proposal.arguments};
+}
+export function createExactWriteGate({resolveScope,verifyDecision,invoke,now=Date.now,ttlMs=60_000,maxPending=256,offlineCandidateOperation}={}) {
+  if(offlineCandidateOperation!==undefined&&!offlineCandidates.has(offlineCandidateOperation)) denied('unsupported offline candidate');
+  const allowed=new Set(existingRoutineWrites);
+  if(offlineCandidateOperation!==undefined)allowed.add(offlineCandidateOperation);
+  if(typeof resolveScope!=='function'||typeof verifyDecision!=='function'||typeof invoke!=='function') denied('trusted host integration missing');
+  if(!Number.isSafeInteger(ttlMs)||ttlMs<1||ttlMs>300_000||!Number.isSafeInteger(maxPending)||maxPending<1||maxPending>1024) denied('invalid capacity or expiry');
+  const pending=new Map();
+  const instance=randomUUID();
+  async function scope(action) {
+    const s=await resolveScope(action);
+    if(s?.allowed!==true||!nonempty(s.fingerprint)) denied('scope not verified');
+    return s.fingerprint;
+  }
+  const current=()=>{const t=now();if(!Number.isSafeInteger(t)||t<0)denied('invalid time');return t;};
+  function prune(t){for(const [id,c] of pending) if(c.expiresAt<=t)pending.delete(id);}
+  async function begin(context,name,args){
+    const a=exact(context,name,args,allowed);
+    const scopeFingerprint=await scope(a);
+    const issuedAt=current();
+    prune(issuedAt);
+    if(pending.size>=maxPending)denied('challenge capacity');
+    const expiresAt=issuedAt+ttlMs;
+    const id=randomUUID();
+    const challenge=Object.freeze({id,instance,issuedAt,expiresAt,principal:a.principal,audience:a.audience,name:a.name,arguments:a.arguments,scopeFingerprint,digest:hash({id,instance,issuedAt,expiresAt,...a,scopeFingerprint})});
+    pending.set(id,challenge);
+    return challenge;
+  }
+  async function execute(challengeId,context,name,args,receipt){
+    const c=pending.get(challengeId);
+    if(!c)denied('unknown or consumed challenge');
+    // Claim before any asynchronous operation. No second attempt, even if
+    // scope, approval, acknowledgement, or the backend fails.
+    pending.delete(challengeId);
+    const a=exact(context,name,args,allowed);
+    if(current()>=c.expiresAt||hash({principal:a.principal,audience:a.audience,name:a.name,arguments:a.arguments})!==hash({principal:c.principal,audience:c.audience,name:c.name,arguments:c.arguments})) denied('expired or changed action');
+    if(receipt==null)denied('approval missing');
+    // Callback must validate a real trusted host decision for c.digest and
+    // authenticated principal, including denial/expiry. A client bool is not proof.
+    if(await verifyDecision(receipt,c)!==true)denied('approval not verified');
+    if(current()>=c.expiresAt||await scope(a)!==c.scopeFingerprint||current()>=c.expiresAt)denied('scope changed or approval expired');
+    return invoke(c.name,c.arguments); // exactly one invocation, no automatic retry
+  }
+  return Object.freeze({begin,execute});
+}
+
